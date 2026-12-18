@@ -219,6 +219,33 @@ const UPS=[
   ['First Aid','Restore all health',()=>P.hp=P.max]
 ];
 
+const pad={mx:0,my:0,ax:0,ay:0,fire:false,on:false,prev:{},navT:0};
+function padPoll(){
+  const gp=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x&&x.connected);
+  pad.mx=pad.my=pad.ax=pad.ay=0;pad.fire=false;pad.on=!!gp;if(!gp)return;
+  const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),ax=i=>gp.axes[i]||0;
+  const dz=(x,y)=>{const m=Math.hypot(x,y);return m<0.22?[0,0]:[x/m*Math.min(1,(m-0.22)/0.7),y/m*Math.min(1,(m-0.22)/0.7)]};
+  const edge=(n,v)=>{const was=pad.prev[n];pad.prev[n]=v;return v&&!was};
+  const press=code=>{const o={code,bubbles:true};dispatchEvent(new KeyboardEvent('keydown',o));dispatchEvent(new KeyboardEvent('keyup',o))};
+  const [lx,ly]=dz(ax(0),ax(1)),[rx,ry]=dz(ax(2),ax(3));
+  const used=b(0)||b(1)||b(2)||b(3)||b(4)||b(5)||b(7)||b(9)||Math.hypot(lx,ly)>0||Math.hypot(rx,ry)>0;
+  if(used){touch=false;unlock()}
+  const items=menu();
+  if(items){
+    const up=b(12)||ly<-0.6,down=b(13)||ly>0.6,left=b(14)||lx<-0.6,right=b(15)||lx>0.6;
+    if(edge('u',up))press('ArrowUp');if(edge('d',down))press('ArrowDown');
+    if(edge('l',left))press('ArrowLeft');if(edge('r',right))press('ArrowRight');
+    if(edge('a',b(0)))press('Enter');
+    if(edge('b',b(1)))press('Escape');
+    if(edge('s',b(9)&&state==='paused'))press('KeyP');
+    return;
+  }
+  if(state!=='play')return;
+  pad.mx=lx+(b(14)?-1:0)+(b(15)?1:0);pad.my=ly+(b(12)?-1:0)+(b(13)?1:0);
+  pad.ax=rx;pad.ay=ry;pad.fire=ax(7)>0.3||b(7)||b(6);
+  if(edge('a',b(0))||edge('lb',b(4))||edge('rb',b(5)))dash();
+  if(edge('s',b(9)))togglePause();
+}
 const keys={},mouse={x:0,y:0,down:false};
 let moveT=null,aimT=null,touch=false;
 const finePointer=!!(window.matchMedia&&matchMedia('(pointer:fine)').matches);
@@ -229,9 +256,10 @@ function menu(){
   const list=(rows,y,step,h)=>rows.map((m,i)=>({...m,...row(i,y,step,h)}));
   if(state==='title')return list([
     {label:'NORMAL',act:()=>play(false),fill:'#2c3550'},{label:'HARD',act:()=>play(true),fill:'#5a1f28'},
-    {label:'CHARACTER',act:()=>openScreen('custom'),fill:'#4a3b6b'},{label:'SETTINGS',act:()=>openScreen('settings'),fill:'#333'}],74,21,18);
+    {label:'CHARACTER',act:()=>openScreen('custom'),fill:'#4a3b6b'},{label:'SETTINGS',act:()=>openScreen('settings'),fill:'#333'},
+    {label:'BASED MODE: '+onoff('based'),act:()=>flip('based'),fill:opt.based?'#2c4030':'#333'}],70,17,15);
   if(state==='settings')return list([
-    ...[['BLOOD','blood'],['SOUND','sound'],['SCREEN SHAKE','shake'],['AIM ASSIST','assist'],['BASED MODE','based']]
+    ...[['BLOOD','blood'],['SOUND','sound'],['SCREEN SHAKE','shake'],['AIM ASSIST','assist']]
       .map(([n,k])=>({label:n+': '+onoff(k),act:()=>flip(k),fill:opt[k]?'#2c4030':'#333'})),
     {label:'BACK',act:()=>openScreen('title'),fill:'#2c3550'}],36,23,20);
   if(state==='custom')return list([
@@ -303,7 +331,7 @@ function dash(){if(state==='play'&&P.dashCd<=0){P.dash=P.dashLen;P.dashCd=P.dash
 function pick(i){if(state!=='upgrade'||stateT<0.4||!choices[i])return;choices[i][2]();tune([660,990]);nextWave()}
 function cards(){const w=Math.min(W-20,170),h=32;return choices.map((c,i)=>({x:(W-w)/2,y:H/2-44+i*(h+6),w,h}))}
 
-const cam=()=>({x:W>=AW?(AW-W)/2:clamp(P.x-W/2,0,AW-W),y:H>=AH?(AH-H)/2:clamp(P.y-H/2,0,AH-H)});
+const cam=()=>({x:W>=AW?(AW-W)/2:clamp(Math.round(P.x-W/2),0,Math.round(AW-W)),y:H>=AH?(AH-H)/2:clamp(Math.round(P.y-H/2),0,Math.round(AH-H))});
 function burst(x,y,col,n){for(let i=0;i<n;i++)FX.push({x,y,vx:rnd(-60,60),vy:rnd(-60,60),life:rnd(0.15,0.45),col})}
 
 // a new gun goes on top; the one you were holding is saved with its ammo
@@ -339,6 +367,7 @@ const power=()=>Math.max(fade(),opt.based?2/3:0);
 function update(dt){
   let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0),my=(keys.KeyS?1:0)-(keys.KeyW?1:0);
   if(moveT){mx=(moveT.x-moveT.ox)/18;my=(moveT.y-moveT.oy)/18}
+  if(pad.mx||pad.my){mx=pad.mx;my=pad.my}
   const m=Math.hypot(mx,my);if(m>1){mx/=m;my/=m}
   if(m>0.1){const l=Math.hypot(mx,my);P.dx=mx/l;P.dy=my/l}
   P.dash-=dt;P.dashCd-=dt;P.inv-=dt;P.cd-=dt;
@@ -351,7 +380,9 @@ function update(dt){
   const ax=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ay=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
   if(ax||ay){P.aim=Math.atan2(ay,ax);firing=true}
   if(mouse.down){P.aim=Math.atan2(mouse.y+c.y-P.y,mouse.x+c.x-P.x);firing=true}
-  if(aimT){P.aim=Math.atan2(aimT.y+c.y-P.y,aimT.x+c.x-P.x);firing=true}
+  if(aimT&&Math.hypot(aimT.x-aimT.ox,aimT.y-aimT.oy)>5){P.aim=Math.atan2(aimT.y-aimT.oy,aimT.x-aimT.ox);firing=true}
+  if(Math.hypot(pad.ax,pad.ay)>0){P.aim=Math.atan2(pad.ay,pad.ax);firing=true}
+  if(pad.fire)firing=true;
   P.face=Math.cos(P.aim)<0?-1:1;
   // the gun leans part of the way toward the closest zombie roughly in front of it
   let lean=0,near=110;
@@ -418,9 +449,10 @@ function update(dt){
       if(od<min&&od>0){const p=(min-od)/od/4;z.x-=ox*p;z.y-=oy*p;o.x+=ox*p;o.y+=oy*p}
     }
     push(z,Math.min(z.t.r,5));
-    if(d<z.t.r+4&&P.inv<=0){if(P.bonus)P.bonus=0;else P.hp--;P.inv=0.6;shake=6;burst(P.x,P.y,opt.blood?'#f33':'#fff',12);beep(70,0.3,'sawtooth',0.1)}
+    if(d<z.t.r+4&&P.inv<=0){if(z.t!==TYPES.boss)z.hp=0;if(P.bonus)P.bonus=0;else P.hp--;P.inv=0.6;shake=6;burst(P.x,P.y,opt.blood?'#f33':'#fff',12);beep(70,0.3,'sawtooth',0.1)}
   }
 
+  Z=Z.filter(z=>z.hp>0);
   for(const d of D){
     d.life-=dt;
     if(Math.hypot(d.x-P.x,d.y-P.y)<10){
@@ -486,7 +518,7 @@ function trophy(n){
   g.drawImage(CUP,x,y);text(t,x+13,y+8,10,'#ffd84a','left');
 }
 function actor(img,x,y,k,face,flash,moving,glasses){
-  const w=img.width*k,h=img.height*k,bob=moving&&(performance.now()/110+x|0)%2?1:0;
+  const w=img.width*k,h=img.height*k,bob=moving&&(performance.now()/110|0)%2?1:0;
   g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x-w/2|0,y+h/2-2|0,w|0,3);
   g.save();g.translate(Math.round(x),Math.round(y-bob));g.scale(face,1);
   if(flash)g.filter='brightness(2.5)';
@@ -517,7 +549,8 @@ function drawScene(){
     buttons(menu());
     text('WASD move · Arrows aim + shoot',W/2,o+165,7);
     text('Click shoot · Shift/Space dash · P pause',W/2,o+173,7);
-    if(!finePointer||touch)text('Drag bottom-left, hold to shoot',W/2,o+181,7);
+    if(pad.on)text('Pad: L stick move · R stick aim · A dash',W/2,o+181,7);
+    else if(!finePointer||touch)text('Drag bottom-left to move, drag right to aim',W/2,o+181,7);
     return;
   }
   if(state==='settings'){
@@ -588,7 +621,7 @@ function drawScene(){
     if(touch){
       g.strokeStyle='#fff8';g.lineWidth=1;
       if(moveT){g.beginPath();g.arc(moveT.ox,moveT.oy,18,0,7);g.stroke();g.fillStyle='#fff6';g.fillRect(moveT.x-4,moveT.y-4,8,8)}
-      if(aimT){g.beginPath();g.arc(aimT.x,aimT.y,10,0,7);g.stroke()}
+      if(aimT){g.beginPath();g.arc(aimT.ox,aimT.oy,18,0,7);g.stroke();g.fillStyle='#fff6';g.fillRect(aimT.x-4,aimT.y-4,8,8)}
       g.fillStyle=P.dashCd>0?'#fff2':'#2f80edaa';g.beginPath();g.arc(W-28,H-28,18,0,7);g.fill();text('DASH',W-28,H-25);
       g.fillStyle='#fff8';g.fillRect(W-18,37,3,10);g.fillRect(W-12,37,3,10);
     }
@@ -612,6 +645,7 @@ function drawScene(){
 
 let last=performance.now();
 function loop(now){
+  padPoll();
   const dt=clamp((now-last)/1000,0,0.033);last=now;stateT+=dt;
   if(state==='play')update(dt);
   if(state==='dying'&&stateT>1.4){state='over';stateT=0}

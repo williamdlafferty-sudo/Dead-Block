@@ -171,7 +171,7 @@ const SOLDIER=sprite(SOLDIER_ROWS,{r:'#8c1c24',s:'#c99a6e',S:'#c99a6e',e:'#111',
 const CAPTAIN=sprite(SOLDIER_ROWS,{r:'#d4a017',s:'#b98a5e',S:'#b98a5e',e:'#111',g:'#2e2a1e',p:'#1b1b1b',b:'#111'});
 const army=(helm,shirt,skin='#e8b48a')=>sprite(ARMY_ROWS,{m:helm,s:skin,S:skin,e:'#222',t:shirt,p:'#3d4a2a',b:'#1a1a1a'});
 const EAMON=army('#4b5a32','#5f6e3c');
-const NPCIMG={cook:army('#e6e6e6','#e6e6e6','#c68642'),medic:sprite(['..mmmm..','.mmmmmm.','.msssss.','..sese..','.ttrrtt.','sttrrttS','.tttttt.','..pppp..','..p..p..','..b..b..'],{m:'#4b5a32',s:'#f1c27d',S:'#f1c27d',e:'#222',t:'#e6e6e6',r:'#d22',p:'#3d4a2a',b:'#111'}),radio:army('#36452a','#4b5a32','#8d5524'),
+const NPCIMG={sci:sprite(ZBODY,{h:'#555',s:'#f1c27d',S:'#f1c27d',e:'#222',t:'#f0f0f0',p:'#3a3d55',b:'#222'}),cook:army('#e6e6e6','#e6e6e6','#c68642'),medic:sprite(['..mmmm..','.mmmmmm.','.msssss.','..sese..','.ttrrtt.','sttrrttS','.tttttt.','..pppp..','..p..p..','..b..b..'],{m:'#4b5a32',s:'#f1c27d',S:'#f1c27d',e:'#222',t:'#e6e6e6',r:'#d22',p:'#3d4a2a',b:'#111'}),radio:army('#36452a','#4b5a32','#8d5524'),
   civ:sprite(ZBODY,{h:'#3a2a1a',s:'#e0b088',S:'#e0b088',e:'#222',t:'#7a6a5a',p:'#4a4a5a',b:'#222'}),old:sprite(ZBODY,{h:'#ddd',s:'#f1c27d',S:'#f1c27d',e:'#222',t:'#5a4a7a',p:'#555',b:'#222'})};
 const DOG=sprite(['......w.w','w.....www','.wwwwwwek','.wwwwwww.','.w.w..w.w','.g.g..g.g'],{w:'#f4f4f4',e:'#111',k:'#333',g:'#ccc'});
 const PUG=sprite(['.........kk.k','cc.tttttkkkkk','.ctttttttkwkw','.ttttttttkkkk','.tttttttttkk.','..ttttttttt..','..tt...tt.t..','..kk...kk.k..'],{t:'#d9b27c',k:'#2a1f1a',c:'#c9a06a',w:'#fff'});
@@ -187,7 +187,7 @@ const ZT={
   bruiser:{hp:2,sp:34,r:6,pts:30,k:1.5,beh:'walk',imgs:variants(3,['#5fae6a','#6aa05a'],['#4a3a5a','#2f4a5a','#5a2f2f'],['#2a2a2a','#3d4a2a'])},
   brute:{hp:3,sp:20,r:8,pts:50,k:2,beh:'walk',imgs:variants(2,['#4f9a6a','#5a8a5a'],['#3b3b4f','#4f3b3b'],['#2a2a2a'])},
   soldier:{hp:2,sp:32,r:4,pts:25,k:1,beh:'gun',imgs:[SOLDIER]},
-  dog:{hp:10,sp:62,r:4,pts:0,k:1.3,beh:'dog',imgs:[DOG]}
+  dog:{hp:64,sp:66,r:6,pts:400,k:1.8,beh:'dog',imgs:[DOG]}
 };
 
 // ---------- bosses ----------
@@ -289,6 +289,13 @@ function paintSolid(q,[x,y,w,h,k,i=0]){
   case 'pipe':box(x,y,w,h,'#3a3d42');box(x+1,y,w-2,h,'#8a8f96');for(let n=0;n<Math.max(w,h);n+=20)w>h?box(x+n,y-1,3,h+2,'#55585e'):box(x-1,y+n,w+2,3,'#55585e');break;
   case 'wall':box(x,y,w,h,'#3a3c40');box(x+1,y+1,w-2,h-2,'#77797e');break;
   case 'bench':box(x,y,w,h,'#4a2f1d');box(x+1,y+1,w-2,h-2,'#8a5a32');box(x+5,y+3,8,4,'#555');box(x+20,y+2,4,6,'#c22');box(x+30,y+4,10,2,'#ccc');break;
+  case 'cabin':box(x,y,w,h,'#2a1a10');box(x+2,y+2,w-4,h-14,'#5a3a22');for(let j=y+5;j<y+h-14;j+=5)box(x+2,j,w-4,1,'#3e2716');
+    box(x+2,y+h-12,w-4,10,'#6b4a2c');box(x+w/2-4,y+h-11,8,9,'#2a1a10');box(x+6,y+h-9,7,5,'#d9a441');box(x+w-13,y+h-9,7,5,'#1a1410');box(x+w-12,y+3,6,8,'#555');break;
+  case 'log':box(x,y,w,h,'#3a2416');box(x+1,y+1,w-2,h-3,'#6b4a2c');box(x,y,3,h,'#a8845a');box(x+1,y+2,1,h-4,'#6b4a2c');for(let n=x+6;n<x+w-3;n+=7)box(n,y+2,3,1,'#4a3020');break;
+  case 'tube':box(x,y,w,h,'#2a3038');box(x+2,y+2,w-4,h-4,'#3f8f5a');box(x+3,y+3,2,h-6,'#9be3b0');box(x+w/2,y+h/2,2,2,'#e0ffe8');box(x,y,w,2,'#8a919c');break;
+  case 'cage':box(x,y,w,h,'#2a2c30');box(x+1,y+1,w-2,h-2,'#3a3d42');for(let n=x+2;n<x+w-1;n+=3)box(n,y+1,1,h-2,'#9aa0a8');box(x+w-6,y+1,4,h-2,'#3a3d42');box(x+w-5,y+3,1,h-6,'#c0c6ce');break;
+  case 'server':box(x,y,w,h,'#111');box(x+1,y+1,w-2,h-2,'#2a2d33');for(let n=y+3;n<y+h-2;n+=4){box(x+2,n,w-4,2,'#1a1c20');box(x+w-4,n,1,1,srnd()<.5?'#3f3':'#f33')}break;
+  case 'labbench':box(x,y,w,h,'#3a3d42');box(x+1,y+1,w-2,h-2,'#d8dde2');box(x+6,y+3,4,6,'#5ac');box(x+14,y+2,3,8,'#c5c');box(x+w-14,y+3,8,5,'#333');box(x+w-12,y+4,4,2,'#6f6');break;
   case 'rubble':for(let n=0;n<14;n++)box(x+srnd(0,w-5),y+srnd(0,h-4),srnd(3,7),srnd(2,5),['#6a6460','#8a827a','#4a4642','#7a5a40'][n%4]);break;
   }
 }
@@ -414,6 +421,28 @@ const MAPDEFS={
     box(q,508,308,124,84,'#4a4440');for(let i=0;i<300;i++)box(q,srnd(508,630),srnd(308,390),1,1,'#3a3430');
   }}
 };
+MAPDEFS.woods={name:'BLACKWOOD',start:[80,260],night:true,build(S){
+    add(S,[[300,230,44,22],[380,262,44,22]],'wreck');add(S,[[150,180,40,8],[500,330,40,8]],'log');add(S,[[120,330,60,44],[480,120,60,44]],'cabin');
+    add(S,[[220,120,22,16],[430,400,24,18]],'boulder');add(S,[[260,300,16,16],[350,170,16,16]],'crate');
+    for(let y=6;y<520;y+=15)for(let x=6;x<680;x+=15){const px=x+srnd(-4,4),py=y+srnd(-4,4);
+      if(!(px<70||px>610||py<60||py>460))continue;if(py>226&&py<294)continue;if(srnd()<.12)continue;S.push([Math.round(px-4),Math.round(py-4),8,8,'pine',0])}
+  },ground(q,w,h){
+    speckle(q,w,h,'#2a3a22',['#314228','#23321c','#384a2e','#1f2c18'],7000);
+    for(let x=0;x<w;x+=2){const y=260+Math.sin(x/70)*6;box(q,x,y-22,2,44,'#4a3c2a')}for(let i=0;i<2500;i++)box(q,srnd(0,w),srnd(236,284),2,1,['#5a4a34','#3e3222'][i%2]);
+    for(let i=0;i<40;i++)box(q,srnd(80,600),srnd(70,450),2,2,'#7a3a6a');
+    box(q,250,250,10,6,'#2a1a10');box(q,252,248,6,3,'#c84a1a');
+  },over(q,S){const T=S.filter(s=>s[4]==='pine').sort((a,b)=>a[1]-b[1]);for(const s of T){if(srnd()<.35)oakTree(q,s[0]+4,s[1]+4);else pineTree(q,s[0]+4,s[1]+4)}}};
+MAPDEFS.lab={name:'THE LAB',start:[100,260],build(S){
+    add(S,[[200,0,8,180],[200,240,8,280],[470,0,8,300],[470,360,8,160]],'wall');
+    add(S,[[40,60,60,14],[40,140,60,14],[520,400,70,14]],'labbench');add(S,[[120,400,16,16],[150,400,16,16],[520,80,20,20],[560,80,20,20],[600,80,20,20]],'tube');
+    add(S,[[260,60,24,18],[300,60,24,18],[340,60,24,18],[380,60,24,18]],'cage');add(S,[[260,420,14,40],[290,420,14,40],[320,420,14,40]],'server');add(S,[[560,200,50,40]],'machine');
+  },ground(q,w,h){
+    box(q,0,0,w,h,'#b9bec4');for(let x=0;x<w;x+=12)box(q,x,0,1,h,'#a4a9b0');for(let y=0;y<h;y+=12)box(q,0,y,w,1,'#a4a9b0');
+    for(let i=0;i<900;i++)box(q,srnd(0,w),srnd(0,h),1,1,'#9ea3aa');
+    for(let x=0;x<w;x+=8){box(q,x,252,4,4,'#d4a017');box(q,x+4,252,4,4,'#222')}
+    for(let i=0;i<10;i++){q.fillStyle='rgba(60,140,80,.25)';q.beginPath();q.ellipse(srnd(0,w),srnd(0,h),srnd(5,12),srnd(3,7),0,0,7);q.fill()}
+    for(let i=0;i<8;i++){q.fillStyle='rgba(120,20,30,.35)';q.fillRect(srnd(220,460),srnd(90,400),srnd(2,5),srnd(2,4))}
+  }};
 const MAPCACHE={};
 function getMap(key){
   if(MAPCACHE[key])return MAPCACHE[key];
@@ -638,7 +667,7 @@ function damage(z,amt,kx=0,ky=0,fromPlayer=false){
   z.hp-=amt;z.hit=.08;
   if(!z.boss&&z.t.k<1.6){z.x+=kx;z.y+=ky}
   if(z.hp<=0){
-    if(z.t.beh==='dog'){z.hp=z.max;z.down=7;beep(900,.3,'triangle',.06);pop('YELP!','#fff',z.x,z.y-8);return}
+    if(z.t.beh==='dog'){z.hp=0;z.ko=true;z.down=1e9;beep(900,.4,'triangle',.06);pop('SCOOBY IS DOWN!','#fff',z.x,z.y-12);return}
     kill(z);
   }
 }
@@ -740,7 +769,7 @@ function bossAI(z,dt,d,dx,dy){
   if(z.a<=0&&z.see){z.a=e?1.7:2.1;z.burst=3;z.bt=0}
   if(z.b<=0&&d<200){z.b=e?4.2:5.5;grenade(z.x,z.y,P.x+rnd(-10,10),P.y+rnd(-10,10))}
   if(e&&z.hp<z.max/2&&z.c<=0){z.c=9;pop('AIRSTRIKE!','#f55',P.x,P.y-20);for(let i=0;i<5;i++){const a=rnd(0,7),r=i?rnd(22,60):0;HZ.push({kind:'warn',x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,r:22,t:1.3,max:1.3})}}
-  if(e&&z.d2<=0){z.d2=5;const dog=Z.find(q=>q.t.beh==='dog'&&!q.down);if(dog){dog.charge=.7;pop('GET HIM, SNOWY!','#fff',z.x,z.y-16)}}
+  if(e&&z.d2<=0){z.d2=4;const dog=Z.find(q=>q.t.beh==='dog'&&!q.down);if(dog){dog.charge=.9;pop('GET HIM, SCOOBY!','#fff',z.x,z.y-16)}}
   if(Math.random()<dt*.5)z.side*=-1;
   return{dir:ang+(d<want-15?Math.PI:d>want+20?0:z.side*Math.PI/2),mul:1};
 }
@@ -754,7 +783,7 @@ const CH=[
  steps:[
   {say:[['EAMON',"Morning, {N}. Another bombing back home last night. Third one this month."],['YOU',"Anyone hurt?"],['EAMON',"Dozens. And the people who breathed the smoke... they got back up."],['EAMON',"Stay sharp. Something's moving at the fence."]]},
   {goal:'DEFEND THE BASE',kill:[['walker',13],['runner',5],['crawler',2]]},
-  {say:[['EAMON',"That's the last of them. They came up the road from Ashford."],['YOU',"Ashford is where the last bomb went off."],['EAMON',"Grab the intel from the command tent, {N}. I'll get the truck ready."]]},
+  {say:[['EAMON',"That's the last of them. They came up the road from Ashford."],['YOU',"Ashford is where the last bomb went off."],['EAMON',"Grab the intel from the command tent, {N}. I'll get the truck ready."],['YOU',"How's your dog doing, by the way?"],['EAMON',"The prototype's doing great. Stronger every-"],['EAMON',"...Scooby. I mean Scooby. He's doing great."],['YOU',"The what?"],['EAMON',"Just a nickname. Go get the intel."]]},
   {goal:'GET THE INTEL FROM THE COMMAND TENT',collect:[{x:505,y:150,label:'INTEL',say:[['YOU',"Bomb fragments, traced back to army supply crates. Our convoy route."],['YOU',"Someone in our own unit is moving bomb parts."]]}]},
   {goal:'SURVIVE THE SECOND WAVE',survive:45,spawn:['walker','runner','crawler','walker']},
   {say:[['EAMON',"Truck's ready, {N}. Let's get to Ashford."],['YOU',"The intel says someone in our unit is helping the bomber."],['EAMON',"...Then we'd better find them before anyone else does."]]},
@@ -770,23 +799,51 @@ const CH=[
   {goal:'FIND THE EVIDENCE',spawn:['walker','soldier','runner'],rate:2.6,collect:[
     {x:100,y:126,label:'MANIFEST',say:[['YOU',"A shipping manifest. 'Fertilizer', signed E.M.L."],['EAMON',"Lots of people have those initials."]]},
     {x:605,y:278,label:'LETTER',say:[['YOU',"A letter. 'The country forgot us. Now they'll remember.' Signed: E."],['EAMON',"...Keep moving."]]},
-    {x:310,y:494,label:'PHOTO',say:[['YOU',"A photo of a small white dog, sitting on a crate of detonators."],['EAMON',"Plenty of people have white dogs."],['YOU',"You have a white dog, Eamon."],['EAMON',"Snowy's at home with my sister. Drop it, {N}."]]}]},
+    {x:310,y:494,label:'PHOTO',say:[['YOU',"A photo of a small white dog, sitting on a crate of detonators."],['EAMON',"Plenty of people have white dogs."],['YOU',"You have a white dog, Eamon."],['EAMON',"Scooby's at home with my sister. Drop it, {N}."]]}]},
   {say:[['RADIO',"Militia captain inbound. He's been guarding the bomber's shipments."]]},
   {goal:'DEFEAT THE MILITIA CAPTAIN',boss:'captain',at:[340,60]},
-  {say:[['CAPTAIN',"You think I'm the one? I just move crates. Ask your own sergeant who pays me."],['YOU',"Our sergeant?"],['EAMON',"He's lying. Let's go. The foundry is where the bombs get built."]]},
-  {goal:'HEAD TO THE FOUNDRY (EAST ROAD)',goto:[662,262,18]}]},
-{title:'CHAPTER 3',sub:'THE FOUNDRY',map:'foundry',loadout:['rifle','shotgun'],ammo:[[200,250],[420,470]],tags:[[20,20],[662,502],[340,472]],npcs:[],
+  {say:[['CAPTAIN',"You think I'm the one? I just move crates. Ask your own sergeant who pays me."],['YOU',"Our sergeant?"],['EAMON',"He's lying. Let's go."],['RADIO',"Command here. A supply convoy went dark in Blackwood Forest. Get out there."]]},
+  {goal:'HEAD EAST TO BLACKWOOD FOREST',goto:[662,262,18]}]},
+{title:'CHAPTER 3',sub:'BLACKWOOD',map:'woods',loadout:['rifle'],ammo:[[200,250],[560,250]],tags:[[100,120],[590,420],[250,420]],
+ npcs:[{x:510,y:178,img:'radio',lines:[['PRIVATE DANE',"I was on that convoy. A soldier with a big white dog stopped us."],['PRIVATE DANE',"The dog flipped a truck. A whole truck. Dogs can't do that."]],give:'hp'}],
+ steps:[
+  {say:[['EAMON',"A night run through the woods. Lovely."],['YOU',"Stay close, Eamon. I can barely see."],['EAMON',"I've got your back, {N}. Always have."]]},
+  {goal:'FIND THE MISSING CONVOY',goto:[360,214,24]},
+  {say:[['YOU',"The trucks are torn open. Something big did this."],['EAMON',"Bears, probably."],['YOU',"Bears don't open crates, Eamon."],['EAMON',"...Here they come!"]]},
+  {goal:'HOLD THE CRASH SITE',kill:[['walker',10],['runner',6],['crawler',4],['leaper',2]]},
+  {goal:'SEARCH THE WRECKAGE',spawn:['walker','runner','crawler'],rate:2.4,collect:[
+    {x:320,y:218,label:'RADIO LOG',say:[['YOU',"The convoy's radio log. 'Package for E.M.L. delivered to the lab past the ridge.'"],['EAMON',"...Probably a different lab."]]},
+    {x:400,y:298,label:'CRATE',say:[['YOU',"An empty crate stamped PROJECT K-9. There are claw marks on the inside."],['EAMON',"Let's not stay out here any longer than we have to."]]}]},
+  {say:[['RADIO',"Something huge is moving toward your position!"]]},
+  {goal:'DEFEAT THE SPITTER QUEEN',boss:'queen',at:[600,260]},
+  {say:[['EAMON',"The lab is past the ridge. Let's go before more of those show up."]]},
+  {goal:'HEAD THROUGH THE FOREST (EAST)',goto:[662,260,18]}]},
+{title:'CHAPTER 4',sub:'THE LAB',map:'lab',loadout:['rifle','smg'],ammo:[[330,250],[620,470]],tags:[[20,20],[440,500],[640,20]],
+ npcs:[{x:350,y:300,img:'sci',lines:[['SCIENTIST',"You're army? Then you know him. The soldier who took the dog."],['SCIENTIST',"He said the dog would change everything. Here, you'll need this more than I do."]],give:'gold'}],
+ steps:[
+  {say:[['YOU',"An underground lab. Out here?"],['EAMON',"Stay sharp, {N}. And... don't touch anything."]]},
+  {goal:'SECURE THE LAB',kill:[['soldier',6],['leaper',5],['walker',8],['bruiser',2]]},
+  {goal:'SEARCH THE LAB FILES',spawn:['soldier','leaper','walker'],rate:2.6,collect:[
+    {x:70,y:170,label:'FILE K-9',say:[['YOU',"'Project K-9. Canine strength enhancement. The subject responds only to its handler.'"],['EAMON',"Weird science stuff. Keep moving."]]},
+    {x:320,y:95,label:'CAGE LOG',say:[['YOU',"Cage log: 'Prototype escaped with its handler during transfer. Handler: Sgt. L.'"],['EAMON',"Sergeant L could be anyone."],['YOU',"How many sergeants with an L do you know?"]]},
+    {x:585,y:252,label:'NOTES',say:[['YOU',"Handler notes: 'He named the prototype Scooby. It loves tennis balls.'"],['YOU',"Eamon... your dog loves tennis balls."],['EAMON',"Every dog loves tennis balls, {N}!"]]}]},
+  {say:[['RADIO',"Lab security is back online. Something is breaking out of containment!"]]},
+  {goal:'DEFEAT IRONCLAD',boss:'tank',at:[600,320]},
+  {say:[['EAMON',"The foundry is close. That's where the bombs are built."],['YOU',"Then that's where this ends."]]},
+  {goal:'TAKE THE ELEVATOR OUT',goto:[640,470,18]}]},
+{title:'CHAPTER 5',sub:'THE FOUNDRY',map:'foundry',loadout:['rifle','shotgun'],ammo:[[200,250],[420,470]],tags:[[20,20],[662,502],[340,472]],npcs:[],
  steps:[
   {say:[['YOU',"This is it. Whoever builds the bombs works in here."],['EAMON',"I'll cover the door, {N}. You go ahead."]]},
   {goal:'FIGHT THROUGH THE FOUNDRY',kill:[['walker',10],['soldier',7],['leaper',4],['bruiser',3],['bloater',2]]},
   {goal:'SEARCH THE MACHINES',collect:[{x:285,y:112,label:'SCHEMATICS',say:[['YOU',"Detonator schematics. The same design as the bombs back home."]]}]},
   {goal:'SEARCH THE WORKSHOP',collect:[{x:585,y:356,label:'ID BADGE',say:[['YOU',"An army ID badge. Sergeant Eamon Michael Leonard."],['YOU',"...Eamon?"]]}]},
   {fn:'reveal'},
-  {say:[['EAMON',"I was hoping you'd stop looking, {N}."],['YOU',"Why, Eamon? Those were our own people."],['EAMON',"Ten years I served. They closed my town's hospital and called it a budget."],['EAMON',"Nobody listened to letters. They listen to bombs."],['YOU',"Innocent people died."],['EAMON',"Snowy! Here, girl!"],['EAMON',"I'm not letting you take me in."]]},
-  {goal:'DEFEAT EAMON MICHAEL LEONARD',boss:'eamon',at:[360,240]},
-  {say:[['EAMON',"...It's over, isn't it."],['YOU',"It's over."],['EAMON',"Snowy never did anything wrong. Look after her, {N}."],['YOU',"I will."]]},
+  {say:[['EAMON',"I was hoping you'd stop looking, {N}."],['YOU',"Why, Eamon? Those were our own people."],['EAMON',"Ten years I served. They closed my town's hospital and called it a budget."],['EAMON',"Nobody listened to letters. They listen to bombs."],['YOU',"Innocent people died."],['EAMON',"Scooby! Here, boy!"],['EAMON',"He's the strongest thing I ever built."],['YOU',"Built?"],['EAMON',"I'm not letting you take me in."]]},
+  {goal:'DEFEAT EAMON MICHAEL LEONARD AND SCOOBY',boss:'eamon',at:[360,240]},
+  {say:[['EAMON',"...It's over, isn't it."],['YOU',"It's over."],['EAMON',"Scooby never did anything wrong. Look after him, {N}."],['YOU',"I will."]]},
   {end:true}]}
 ];
+const TAGTOTAL=CH.reduce((a,c)=>a+c.tags.length,0);
 const STORYFN={reveal(){
   for(const z of Z)z.dead=true;Z=[];E=[];HZ=[];
   friends=friends.filter(f=>f.kind!=='eamon');npcs.push({x:360,y:240,img:'eamon',static:true});
@@ -828,12 +885,13 @@ function storyUpdate(dt){
       if(s.boss==='eamon')spawn('dog',x+18,y+6);
     }
   }
-  const alive=Z.filter(z=>!z.dead&&z.t.beh!=='dog').length;story.spawnT-=dt;
+  const alive=Z.filter(z=>!z.dead&&z.t.beh!=='dog').length;
+  for(const z of Z)if(z.t.beh==='dog'&&!z.name)z.name='SCOOBY';story.spawnT-=dt;
   if(s.kill){if(story.queue.length&&story.spawnT<=0&&alive<8){spawn(story.queue.pop());story.spawnT=.9}if(!story.queue.length&&!alive)nextStep()}
   else if(s.collect){if(s.spawn&&story.spawnT<=0&&alive<6){spawn(pickOne(s.spawn));story.spawnT=s.rate}if(story.left<=0&&state==='play')nextStep()}
   else if(s.goto){if(Math.hypot(P.x-s.goto[0],P.y-s.goto[1])<s.goto[2])nextStep()}
   else if(s.survive){story.timer-=dt;if(story.spawnT<=0&&alive<10){spawn(pickOne(s.spawn));story.spawnT=1.1}if(story.timer<=0)nextStep()}
-  else if(s.boss){if(story.bossRef&&story.bossRef.dead){for(const z of Z)if(z.t.beh==='dog'){z.dead=true;friends.push({kind:'snowy',x:z.x,y:z.y,face:1,cd:0})}for(const z of Z)z.dead=true;E=[];HZ=[];nextStep()}}
+  else if(s.boss){if(story.bossRef&&story.bossRef.dead&&!Z.some(z=>z.t.beh==='dog'&&!z.ko)){for(const z of Z)if(z.t.beh==='dog'){z.dead=true;friends.push({kind:'snowy',x:z.x,y:z.y,face:1,cd:0})}for(const z of Z)z.dead=true;E=[];HZ=[];nextStep()}}
 }
 function finishChapter(){
   story.total=runT;
@@ -961,6 +1019,7 @@ function zombiesUpdate(dt){
   flowT-=dt;if(flowT<=0){flow();flowT=.25}
   for(let i=0;i<Z.length;i++){
     const z=Z[i];if(z.dead)continue;z.hit-=dt;z.bash=null;z.touchGen=false;
+    if(z.ko)continue;
     if(z.down>0){z.down-=dt;const a=Math.atan2(z.y-P.y,z.x-P.x);moveBody(z,Math.cos(a)*z.sp*dt,Math.sin(a)*z.sp*dt,4,2);continue}
     const dx=P.x-z.x,dy=P.y-z.y,d=Math.hypot(dx,dy)||1;
     z.seeT-=dt;if(z.seeT<=0){z.seeT=rnd(.15,.25);z.see=d<260&&los(z.x,z.y,P.x,P.y)}
@@ -976,7 +1035,9 @@ function zombiesUpdate(dt){
       case'gun':z.ft-=dt;
         if(z.see){ang=Math.atan2(dy,dx)+(d<70?Math.PI:d>110?0:z.side*Math.PI/2);if(z.ft<=0){z.ft=rnd(1.3,2);enemyShot(z.x,z.y,Math.atan2(dy,dx)+rnd(-.12,.12),140,'bullet');beep(260,.05,'square',.03)}}
         if(Math.random()<dt*.4)z.side*=-1;break;
-      case'dog':if(z.charge>0){z.charge-=dt;mul=2.2}break;
+      case'dog':z.c-=dt;if(z.c<=0){z.c=rnd(2.2,3.2);z.charge=.8;noise(.1,.2,1800)}
+        if(z.leap>0){z.leap-=dt;ang=z.la;mul=3.6}else if(z.wind>0){z.wind-=dt;mul=0;if(z.wind<=0){z.leap=.3;z.la=Math.atan2(dy,dx);beep(300,.15,'sawtooth',.06)}}
+        else if(z.see&&d<70&&z.lcd<=0){z.wind=.35;z.lcd=1.8}z.lcd-=dt;if(z.charge>0){z.charge-=dt;mul=2.3}break;
     }
     if(z.gen&&gen&&gen.hp>0&&!(z.leap>0)){const[hx,hy]=headingGen(z);ang=Math.atan2(hy,hx)}
     if(ang===null){const[hx,hy]=z.see?[dx,dy]:headingFrom(z.x,z.y);ang=Math.atan2(hy,hx)}
@@ -1045,7 +1106,7 @@ function dropsUpdate(dt){
       case'coin':res.money+=d.v;beep(1200,.05,'square',.03);pop('+$'+d.v,'#ffd84a',d.x,d.y-6);break;
       case'wood':case'stone':case'metal':res[d.type]+=d.v;beep(900,.05,'triangle',.04);pop('+'+d.v+' '+d.type,'#cfd3dc',d.x,d.y-6);break;
       case'intel':story.left--;beep(1000,.15,'triangle',.08);if(d.say)say(d.say);break;
-      case'tag':story.tags.add(d.id);store('tags',JSON.stringify([...story.tags]));beep(1300,.1,'triangle',.06);pop('DOG TAG '+story.tags.size+'/9','#cfd3dc');break;
+      case'tag':story.tags.add(d.id);store('tags',JSON.stringify([...story.tags]));beep(1300,.1,'triangle',.06);pop('DOG TAG '+story.tags.size+'/'+TAGTOTAL,'#cfd3dc');break;
     }
     d.life=0;
   }
@@ -1344,7 +1405,7 @@ function drawScene(){
       text('STORY',W/2,o+30,20,'#e3b22b');
       const lines=['YOU AND EAMON MICHAEL LEONARD ARE SOLDIERS','IN THE SAME UNIT. BOMBINGS BACK HOME ARE','TURNING PEOPLE INTO ZOMBIES. FIND OUT WHO IS BEHIND THEM.'];
       lines.forEach((l,i)=>text(l,W/2,o+52+i*10,6.5,'#cfd3dc'));
-      text('ABOUT 10-15 MINUTES · 3 CHAPTERS',W/2,o+90,6.5,'#888');
+      text('ABOUT 20-25 MINUTES · 5 CHAPTERS',W/2,o+90,6.5,'#888');
     }
     if(state==='settings')text('SETTINGS',W/2,o+24,18,'#9be35c');
     if(state==='controls'){
@@ -1362,9 +1423,9 @@ function drawScene(){
   }
   if(state==='ending'){
     g.fillStyle='#000';g.fillRect(0,0,W,H);
-    const lines=['SERGEANT EAMON MICHAEL LEONARD WAS','TAKEN INTO CUSTODY THAT NIGHT.','','THE BOMBINGS STOPPED.','THE OUTBREAK WAS CONTAINED.','','SNOWY CAME HOME WITH '+playerName+'.','','','THE END','','TIME  '+clock(ending.time),'DOG TAGS FOUND  '+ending.tags+'/9','','A CLAUDE STUDIOS GAME'];
+    const lines=['SERGEANT EAMON MICHAEL LEONARD WAS','TAKEN INTO CUSTODY THAT NIGHT.','','THE BOMBINGS STOPPED.','THE OUTBREAK WAS CONTAINED.','','SCOOBY CAME HOME WITH '+playerName+'.','','','THE END','','TIME  '+clock(ending.time),'DOG TAGS FOUND  '+ending.tags+'/'+TAGTOTAL,'','A CLAUDE STUDIOS GAME'];
     const y0=H-stateT*18;
-    lines.forEach((l,i)=>{const y=Math.max(o+12+i*10,y0+i*10);if(l.startsWith('SNOWY CAME HOME'))actor(DOG,W/2+textW(l,8)/2+14,y-3,1.5,1,false,true);if(y<H+10)text(l,W/2,y,l==='THE END'?16:8,l==='THE END'?'#e3b22b':'#ddd')});
+    lines.forEach((l,i)=>{const y=Math.max(o+12+i*10,y0+i*10);if(l.startsWith('SCOOBY CAME HOME'))actor(DOG,W/2+textW(l,8)/2+14,y-3,1.5,1,false,true);if(y<H+10)text(l,W/2,y,l==='THE END'?16:8,l==='THE END'?'#e3b22b':'#ddd')});
     if(stateT>3)text('PRESS TO CONTINUE',W/2,o+174,6,'#777');
     return;
   }
@@ -1378,7 +1439,7 @@ function drawScene(){
     const[who,line]=talk.lines[talk.i],bw=Math.min(W-16,300),bx=(W-bw)/2,by=H-58;
     g.fillStyle='rgba(10,12,16,.92)';g.fillRect(bx,by,bw,52);g.strokeStyle='#8a8f9c';g.lineWidth=1;g.strokeRect(bx+.5,by+.5,bw-1,51);
     const col={EAMON:'#9be35c',YOU:'#6fb6ff',RADIO:'#ffd84a',CAPTAIN:'#f55'}[who]||'#e3b22b';
-    const port={EAMON:EAMON,YOU:HERO,CAPTAIN:CAPTAIN,COOK:NPCIMG.cook,MEDIC:NPCIMG.medic,'RADIO OP':NPCIMG.radio,SURVIVOR:NPCIMG.civ,'OLD MAN':NPCIMG.old}[who];
+    const port={EAMON:EAMON,YOU:HERO,CAPTAIN:CAPTAIN,COOK:NPCIMG.cook,MEDIC:NPCIMG.medic,'RADIO OP':NPCIMG.radio,'PRIVATE DANE':NPCIMG.radio,SCIENTIST:NPCIMG.sci,SURVIVOR:NPCIMG.civ,'OLD MAN':NPCIMG.old}[who];
     if(port){g.fillStyle='#2a2f3a';g.fillRect(bx+5,by+6,22,26);g.drawImage(port,bx+8,by+8,16,20)}
     const tx=bx+(port?32:8);text(who==='YOU'?playerName:who,tx,by+12,8,col,'left');
     wrap(line.slice(0,talk.ch|0),bw-(port?40:16),7.5).forEach((l,i)=>text(l,tx,by+25+i*10,7.5,'#eee','left'));
@@ -1461,9 +1522,10 @@ function drawWorld(){
     if(z.boss==='butcher'&&z.state==='wind'||z.boss==='tank'&&z.state==='wind'){g.strokeStyle='#ff3b30';g.lineWidth=2;g.beginPath();g.arc(z.x,z.y,24,0,7);g.stroke()}
     if(z.t.beh==='leap'&&z.wind>0){g.strokeStyle='#ff3b30';g.lineWidth=1;g.beginPath();g.arc(z.x,z.y,8,0,7);g.stroke()}
     if(z.t.beh==='bloat'){const p=1+Math.sin(runT*8+z.ph)*.06;actor(z.img,z.x,z.y,p,z.x>P.x?-1:1,z.hit>0,true)}
+    else if(z.ko){g.save();g.translate(Math.round(z.x),Math.round(z.y));g.scale(1.8,-1.8);g.drawImage(z.img,-4.5,-3);g.restore()}
     else{const sh=z.wind>0||z.state==='wind'?rnd(-1,1):0;actor(z.img,z.x+sh,z.y,z.t.k,z.x>P.x?-1:1,z.hit>0,true);if(z.boss==='necro'){g.fillStyle='#6a4a2a';g.fillRect(z.x+10,z.y-16,2,32);g.fillStyle='#b6f';g.fillRect(z.x+9,z.y-19,4,4)}}
     if(z.t.beh==='gun'||z.boss==='captain'||z.boss==='eamon')drawGun(z.x,z.y+1,Math.atan2(P.y-z.y,P.x-z.x),GUNS.rifle.img);
-    if(z.down>0)text('!',z.x,z.y-8,6,'#fff');
+    if(z.ko&&((performance.now()/500|0)%2))text('Z',z.x+6,z.y-10,6,'#ccc');
     if(!z.boss&&z.max>1&&z.hp<z.max){g.fillStyle='#000';g.fillRect(z.x-5,z.y-z.img.height*z.t.k/2-4,10,2);g.fillStyle='#e33';g.fillRect(z.x-5,z.y-z.img.height*z.t.k/2-4,10*z.hp/z.max,2)}
   }});
   if(gen)actors.push({y:gen.y+6,f:drawGen});
@@ -1499,7 +1561,7 @@ function drawWorld(){
   g.fillStyle='rgba(12,16,22,.22)';g.fillRect(0,0,AW,AH);
   for(const t of TXT){g.globalAlpha=Math.min(1,t.life*2);text(t.t,t.x,t.y,6,t.col);g.globalAlpha=1}
   g.restore();
-  if(run.mode==='stand')drawNight(c);
+  if(run.mode==='stand'||MAP.night)drawNight(c);
   // edge arrows toward objectives
   if(story&&state==='play'){
     const targets=story.marker?[story.marker]:D.filter(d=>d.type==='intel').map(d=>[d.x,d.y]);
@@ -1528,11 +1590,11 @@ function genTick(dt){
 let nightC=null;
 function drawNight(c){
   if(!nightC||nightC.width!==W||nightC.height!==H)nightC=canvas(W,H);
-  const q=nightC.getContext('2d');q.globalCompositeOperation='source-over';q.clearRect(0,0,W,H);q.fillStyle='rgba(3,6,18,.84)';q.fillRect(0,0,W,H);
+  const q=nightC.getContext('2d');q.globalCompositeOperation='source-over';q.clearRect(0,0,W,H);q.fillStyle=run.mode==='story'?'rgba(3,6,18,.74)':'rgba(3,6,18,.84)';q.fillRect(0,0,W,H);
   q.globalCompositeOperation='destination-out';
   const light=(x,y,r,a)=>{if(r<=0)return;const gr=q.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(.55,`rgba(0,0,0,${a*.75})`);gr.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=gr;q.beginPath();q.arc(x,y,r,0,7);q.fill()};
   if(gen&&gen.hp>0){const k=gen.hp/gen.max,flick=Math.random()<(1-k)*.12?.35:1;light(gen.x-c.x,gen.y-c.y,(80+60*k)*flick,.97)}
-  light(P.x-c.x,P.y-c.y,38,.75);
+  light(P.x-c.x,P.y-c.y,run.mode==='story'?72:38,.8);for(const f of friends)light(f.x-c.x,f.y-c.y,26,.5);
   for(const t of turrets)if(t.on)light(t.x-c.x,t.y-c.y,16,.5);
   for(const h of HZ)if(h.kind==='boom')light(h.x-c.x,h.y-c.y,h.r*1.6,.9);
   if(P.cd>0&&state==='play'&&P.cd>GUNS[P.gun].cd*.6)light(P.x-c.x,P.y-c.y,55,.4);
@@ -1560,8 +1622,10 @@ function drawHud(){
   else{const gl=currentGoal();if(gl){const lines=wrap(gl,Math.max(100,Math.min(W-184,240)),7);lines.forEach((l,i)=>text(l,W/2,12+i*9,7,'#ffd84a'))}}
   text(clock(runT),W-5,25,8,'#cfd3dc','right');
   const sy=res?57:46;if(saber)text('SABERSPARK MODE',5,sy,7,'#f28c28','left');else if(sabT>0)text('SABERSPARK OFF',5,sy,7,'#888','left');
-  const boss=Z.find(z=>z.boss&&!z.dead);
-  if(boss){const bw=Math.min(W-40,200),bx=(W-bw)/2,by=H-(touch?60:14);g.fillStyle='#000';g.fillRect(bx-1,by-1,bw+2,6);g.fillStyle='#ff3df0';g.fillRect(bx,by,bw*Math.max(0,boss.hp/boss.max),4);text(boss.name,W/2,by-3,7,'#ff9df5')}
+  const bosses=Z.filter(z=>!z.dead&&(z.boss||z.t.beh==='dog'));
+  bosses.forEach((boss,n)=>{const bw=Math.min(W-40,200)/(bosses.length>1?2:1)-(bosses.length>1?4:0),bx=bosses.length>1?W/2-bw-4+n*(bw+8):(W-bw)/2,by=H-(touch?60:14);
+    g.fillStyle='#000';g.fillRect(bx-1,by-1,bw+2,6);g.fillStyle=boss.t.beh==='dog'?'#f4f4f4':'#ff3df0';g.fillRect(bx,by,bw*Math.max(0,boss.hp/boss.max),4);
+    text(boss.ko?boss.name+' (DOWN)':boss.name,bx+bw/2,by-3,bosses.length>1?5.5:7,boss.t.beh==='dog'?'#fff':'#ff9df5')});
   if(state==='play'){
     if(P.reload>0){const x=Math.round(P.x-cam().x),y=Math.round(P.y-cam().y)-18;text('RELOADING',x,y,7,'#c8c8c8');g.fillStyle='#000a';g.fillRect(x-17,y+3,34,4);g.fillStyle='#c8c8c8';g.fillRect(x-16,y+4,32*(1-P.reload/P.reloadMax),2)}
     if(msgT>0&&run.mode!=='story')text(wave%5===0?'BOSS WAVE':'WAVE '+wave,W/2,H*.3,18,wave%5===0?'#ff3df0':'#9be35c');

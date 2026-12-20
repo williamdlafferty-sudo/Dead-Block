@@ -1327,7 +1327,10 @@ function menu(){
     case'chapters':{const m=+load('storymax',0)||0;return list([...CH.map((c,i)=>i<=m?L(c.title+': '+c.sub,()=>startStory(i)):L(c.title+': LOCKED',()=>beep(110,.2,'square',.06),{dis:true})),L('BACK',()=>openScreen('storymenu'),{fill:'#2c3550'})],o+40,16,19)}
     case'settings':return list([...[['BLOOD','blood'],['SOUND','sound'],['MUSIC','music'],['SCREEN SHAKE','shake'],['AIM ASSIST','assist']].map(([n,k])=>L(n+': '+onoff(k),()=>flip(k),{fill:opt[k]?'#2c4030':'#333'})),
       L('ARROW KEYS: '+(opt.arrowmove?'MOVE':'AIM'),()=>flip('arrowmove'),{fill:opt.arrowmove?'#2a6b9a':'#333',desc:opt.arrowmove?'ARROWS MOVE, MOUSE AIMS. USE THIS ON STEAM DECK':'ARROWS AIM AND SHOOT. WASD MOVES'}),
+      L('CONTROLLER SETUP',openPadSetup,{fill:pad.saved?'#2c4030':'#333',desc:pad.on?'BUTTONS MIXED UP? PRESS EACH ONE WHEN ASKED':'CONNECT A CONTROLLER FIRST'}),
+      ...(padSaved?[L('RESET CONTROLLER',()=>{padSaved=null;store('padmap','');beep(300,.08,'square',.04)},{fill:'#5a1f28',desc:'GO BACK TO THE DEFAULT CONTROLLER LAYOUT'})]:[]),
       L('CONTROLS',()=>openScreen('controls')),L('BACK',()=>openScreen('title'),{fill:'#2c3550'})],o+34,15,17,H-10);
+    case'padsetup':return list([L('SKIP THIS BUTTON',()=>{padSetup.armed=false;nextPadStep()},{fill:'#333'}),L('CANCEL',()=>openScreen('settings'),{fill:'#5a1f28'})],H-42,15,18);
     case'name':return list([L('START STORY',confirmName,{fill:'#5a4a1f'}),L('BACK',()=>{nameInput.blur();openScreen('storymenu')},{fill:'#2c3550'})],o+118,18,22);
     case'squad':return list([...[playerName,...squadNames].map((n,i)=>L((i?'SOLDIER '+i:'YOU')+': '+(squadEdit===i?n+((performance.now()/400|0)%2?'_':' '):n),()=>editSquad(i),{fill:squadEdit===i?'#3a4a2a':'#2a2e24'})),
       L('START MISSION',()=>{finishSquadEdit();startRun('military')},{fill:'#56603a'}),L('BACK',()=>{finishSquadEdit();openScreen('modes')},{fill:'#2c3550'})],o+54,16,19);
@@ -1353,7 +1356,7 @@ function back(){
   else if(state==='maps')openScreen('modes');
   else if(state==='modes'||state==='arcade'||state==='records')openScreen('title');
   else if(state==='maps'||state==='storymenu'||state==='settings'||state==='custom')openScreen('title');
-  else if(state==='controls')openScreen('settings');
+  else if(state==='controls'||state==='padsetup')openScreen('settings');
   else if(state==='shop'&&shopPage!=='main'){shopPage='main';sel=0}
 }
 function menuKey(c){
@@ -1447,31 +1450,103 @@ addEventListener('pointerup',up);addEventListener('pointercancel',up);
 
 // ---------- controller ----------
 let padBlocked=false;
-const pad={mx:0,my:0,ax:0,ay:0,fire:false,on:false,prev:{}};
+const pad={mx:0,my:0,ax:0,ay:0,fire:false,on:false,prev:{},id:'',std:true,saved:false,count:0,live:''};
+// controller layout: each action is ['b',button] or ['a',axis,rest,dir] (an axis used as a button); sticks are ['a',axis,dir]
+const PAD_STEPS=[['a','PRESS A','CONFIRM IN MENUS'],['b','PRESS B','BACK / RELOAD'],['x','PRESS X','PUNCH'],['y','PRESS Y','DROP GUN / AIRSTRIKE'],
+  ['lt','PRESS L2 (LEFT TRIGGER)','DASH'],['rt','PRESS R2 (RIGHT TRIGGER)','SHOOT'],['lb','PRESS L1 (LEFT BUMPER)','DASH'],['rb','PRESS R1 (RIGHT BUMPER)','DASH'],
+  ['start','PRESS START (MENU BUTTON)','PAUSE'],['du','PRESS D-PAD UP','MENUS + MOVE'],['dd','PRESS D-PAD DOWN','MENUS + MOVE'],['dl','PRESS D-PAD LEFT','MENUS + MOVE'],['dr','PRESS D-PAD RIGHT','MENUS + MOVE'],
+  ['lx','PUSH LEFT STICK RIGHT','MOVE'],['ly','PUSH LEFT STICK DOWN','MOVE'],['rx','PUSH RIGHT STICK RIGHT','AIM + SHOOT'],['ry','PUSH RIGHT STICK DOWN','AIM + SHOOT'],
+  ['ls','CLICK LEFT STICK IN','SABERSPARK WITH R3'],['rs','CLICK RIGHT STICK IN','SABERSPARK WITH L3']];
+let padSaved=load('padmap',null);try{padSaved=padSaved&&JSON.parse(padSaved)}catch(e){padSaved=null}
+const padRest={};let padActive=null,padQuiet={};
+function defaultPadMap(gp){
+  const std=gp.mapping==='standard'||gp.axes.length<=4,m={};
+  if(std){['a','b','x','y','lb','rb','lt','rt','back','start','ls','rs','du','dd','dl','dr'].forEach((k,i)=>m[k]=['b',i]);m.lx=['a',0,1];m.ly=['a',1,1];m.rx=['a',2,1];m.ry=['a',3,1];return m}
+  // usual Linux layout when the browser doesn't recognise the controller
+  ['a','b','x','y','lb','rb','back','start','guide','ls','rs'].forEach((k,i)=>m[k]=['b',i]);
+  const r=padRest[gp.index]||[];
+  m.lt=gp.axes.length>=6?['a',2,r[2]??-1,1]:['b',6];m.rt=gp.axes.length>=6?['a',5,r[5]??-1,1]:['b',7];
+  m.lx=['a',0,1];m.ly=['a',1,1];m.rx=['a',3,1];m.ry=['a',4,1];
+  if(gp.axes.length>=8){m.du=['a',7,0,-1];m.dd=['a',7,0,1];m.dl=['a',6,0,-1];m.dr=['a',6,0,1]}
+  return m;
+}
+function padList(){
+  if(padBlocked)return[];
+  try{return[...(navigator.getGamepads?navigator.getGamepads()||[]:[])].filter(x=>x&&x.connected)}
+  catch(e){padBlocked=true;return[]}
+}
+function padBusy(gp){
+  const r=padRest[gp.index]||(padRest[gp.index]=gp.axes.map(v=>Math.abs(v)>.5?v:0));
+  return gp.buttons.some(x=>x&&x.pressed)||gp.axes.some((v,i)=>Math.abs(v-(r[i]||0))>.5);
+}
+function pickPad(list){
+  if(!list.length)return null;
+  // the pad you last used wins; if several report input, keep the current one. Otherwise prefer a saved, then a recognised, controller
+  const now=performance.now(),cur=list.find(p=>p.index===padActive);
+  list.forEach(p=>{if(padBusy(p))padQuiet[p.index]=now});
+  if(cur&&(now-(padQuiet[cur.index]||0)<1000||!list.some(p=>p!==cur&&now-(padQuiet[p.index]||0)<100)))return cur;
+  const busy=list.filter(p=>now-(padQuiet[p.index]||0)<100),pool=busy.length?busy:list;
+  const rank=p=>(padSaved&&padSaved.id===p.id?4:0)+(p.mapping==='standard'?2:0)+(/virtual|x-?box|xinput|360/i.test(p.id)?1:0);
+  const best=pool.slice().sort((a,b)=>rank(b)-rank(a))[0];padActive=best.index;return best;
+}
 function padPoll(){
-  // some sites embed games in a frame that blocks controllers; then just skip controller support
-  let gp=null;
-  if(!padBlocked)try{gp=[...(navigator.getGamepads?navigator.getGamepads()||[]:[])].find(x=>x&&x.connected)}catch(e){padBlocked=true}
-  pad.mx=pad.my=pad.ax=pad.ay=0;pad.fire=false;pad.on=!!gp;if(!gp)return;
-  const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),ax=i=>gp.axes[i]||0;
-  const dz=(x,y)=>{const m=Math.hypot(x,y);return m<.22?[0,0]:[x/m*Math.min(1,(m-.22)/.7),y/m*Math.min(1,(m-.22)/.7)]};
+  const list=padList(),gp=pickPad(list);
+  pad.mx=pad.my=pad.ax=pad.ay=0;pad.fire=false;pad.on=!!gp;pad.count=list.length;if(!gp)return;
+  pad.id=gp.id;pad.std=gp.mapping==='standard';pad.saved=!!(padSaved&&padSaved.id===gp.id);
+  const ax=i=>gp.axes[i]||0,bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
+  pad.live=[...gp.buttons.map((x,i)=>x&&x.pressed?'B'+i:''),...gp.axes.map((v,i)=>Math.abs(v-((padRest[gp.index]||[])[i]||0))>.5?'A'+i+(v>0?'+':'-'):'')].filter(Boolean).join(' ');
+  if(state==='padsetup'){padSetupTick(gp);return}
+  const m=pad.saved?padSaved.map:defaultPadMap(gp);
+  const b=k=>{const q=m[k];if(!q)return false;return q[0]==='b'?bt(q[1]):(ax(q[1])-q[2])*q[3]>.5};
+  const st=k=>{const q=m[k];return q?ax(q[1])*q[2]:0};
+  const dz=(x,y)=>{const n=Math.hypot(x,y);return n<.22?[0,0]:[x/n*Math.min(1,(n-.22)/.7),y/n*Math.min(1,(n-.22)/.7)]};
   const edge=(n,v)=>{const was=pad.prev[n];pad.prev[n]=v;return v&&!was};
   const press=code=>{dispatchEvent(new KeyboardEvent('keydown',{code}));dispatchEvent(new KeyboardEvent('keyup',{code}))};
-  const std=gp.mapping==='standard'||gp.axes.length<=4,[lx,ly]=dz(ax(0),ax(1)),[rx,ry]=std?dz(ax(2),ax(3)):dz(ax(3),ax(4));
-  const hatX=!std&&gp.axes.length>=8?Math.round(ax(6)):0,hatY=!std&&gp.axes.length>=8?Math.round(ax(7)):0;
-  if([0,1,2,3,4,5,7,9].some(b)||lx||ly||rx||ry){touch=false;unlock()}
-  if(edge('saber',b(10)&&b(11)))toggleSaber();
-  const up=b(12)||hatY<0||ly<-.6,down=b(13)||hatY>0||ly>.6,left=b(14)||hatX<0||lx<-.6,right=b(15)||hatX>0||lx>.6;
-  const eu=edge('u',up),ed=edge('d',down),el=edge('l',left),er=edge('r',right),ea=edge('a',b(0)),eb=edge('b',b(1)),ex=edge('x',b(2)),ey=edge('y',b(3)),es=edge('s',b(9)),elb=edge('lb',b(4)),erb=edge('rb',b(5));
+  const [lx,ly]=dz(st('lx'),st('ly')),[rx,ry]=dz(st('rx'),st('ry'));
+  if(['a','b','x','y','lb','rb','lt','rt','start'].some(b)||lx||ly||rx||ry){touch=false;unlock()}
+  if(edge('saber',b('ls')&&b('rs')))toggleSaber();
+  const up=b('du')||ly<-.6,down=b('dd')||ly>.6,left=b('dl')||lx<-.6,right=b('dr')||lx>.6;
+  const eu=edge('u',up),ed=edge('d',down),el=edge('l',left),er=edge('r',right),ea=edge('a',b('a')),eb=edge('b',b('b')),ex=edge('x',b('x')),ey=edge('y',b('y')),es=edge('s',b('start')||b('back'));
+  const edash=edge('dash',b('lt')||b('lb')||b('rb'));
   if(state==='boot'||state==='card'||state==='talk'||state==='ending'){if(ea||es)press('Enter');if(eb&&state==='talk')press('Escape');return}
   if(state!=='play'){
     if(eu)press('ArrowUp');if(ed)press('ArrowDown');if(el)press('ArrowLeft');if(er)press('ArrowRight');
     if(ea)press('Enter');if(eb)press('Escape');if(es&&state==='paused')press('KeyP');
     return;
   }
-  pad.mx=lx+(b(14)||hatX<0?-1:0)+(b(15)||hatX>0?1:0);pad.my=ly+(b(12)||hatY<0?-1:0)+(b(13)||hatY>0?1:0);
-  pad.ax=rx;pad.ay=ry;pad.fire=b(7)||b(6)||(!std&&gp.axes.length>=6&&ax(5)>0);
-  if(ea||elb||erb)dash();if(ex)punch();if(ey){if(run.mode==='military')airstrike();else dropGun()}if(eb)startReload();if(es)togglePause();
+  pad.mx=lx+(b('dl')?-1:0)+(b('dr')?1:0);pad.my=ly+(b('du')?-1:0)+(b('dd')?1:0);
+  pad.ax=rx;pad.ay=ry;pad.fire=b('rt');
+  if(edash)dash();if(ex)punch();if(ey){if(run.mode==='military')airstrike();else dropGun()}if(eb)startReload();if(es)togglePause();
+}
+// guided controller setup: one prompt at a time, the first new input is bound
+const padSetup={step:0,map:{},armed:false,base:null,id:'',flash:0};
+function openPadSetup(){openScreen('padsetup');Object.assign(padSetup,{step:0,map:{},armed:false,base:null,id:'',flash:0})}
+function padSetupTick(gp){
+  const S=padSetup;
+  if(S.id&&S.id!==gp.id){Object.assign(S,{step:0,map:{},armed:false,base:null})}
+  S.id=gp.id;
+  if(!S.base)S.base=gp.axes.map(v=>Math.abs(v)>.5?v:0);
+  const anyBtn=gp.buttons.some(x=>x&&x.pressed),moved=gp.axes.map((v,i)=>v-S.base[i]);
+  if(!S.armed){if(!anyBtn&&moved.every(d=>Math.abs(d)<.35))S.armed=true;return}
+  if(S.step>=PAD_STEPS.length)return;
+  const key=PAD_STEPS[S.step][0],stick=['lx','ly','rx','ry'].includes(key);
+  let got=null;
+  const bi=gp.buttons.findIndex(x=>x&&x.pressed);
+  if(bi>=0&&!stick)got=['b',bi];
+  else{let ai=-1,best=.6;moved.forEach((d,i)=>{if(Math.abs(d)>best){best=Math.abs(d);ai=i}});
+    if(ai>=0)got=stick?['a',ai,Math.sign(moved[ai])]:['a',ai,S.base[ai],Math.sign(moved[ai])]}
+  if(!got)return;
+  S.map[key]=got;S.armed=false;S.flash=.3;beep(700,.05,'square',.04);nextPadStep();
+}
+function nextPadStep(){
+  const S=padSetup;S.step++;
+  if(S.step>=PAD_STEPS.length){
+    if(!S.id){openScreen('settings');return}
+    const map=Object.assign({},S.map),used=Object.values(S.map).map(q=>q[0]+q[1]),def=defaultPadMap((padList().find(p=>p.id===S.id))||{mapping:'',axes:[],index:-1});
+    // keep defaults only for skipped buttons, and only where they don't clash with something you pressed
+    PAD_STEPS.forEach(([k])=>{if(!map[k]&&def[k]&&!used.includes(def[k][0]+def[k][1]))map[k]=def[k]});
+    padSaved={id:S.id,map};store('padmap',JSON.stringify(padSaved));tune([523,659,784]);pop&&0;openScreen('settings');sel=7;
+  }
 }
 // ---------- drawing ----------
 const CUP=sprite(['yyyyyyyyy','y.yyyyy.y','y.yyyyy.y','.yyyyyyy.','...yyy...','....y....','...yyy...','..yyyyy..'],{y:'#ffd84a'});
@@ -1561,7 +1636,7 @@ function drawScene(){
     if(t>3.1){openScreen('title');titleFade=.8}
     return;
   }
-  if(['title','maps','storymenu','settings','controls','custom','name','squad','chapters','modes','arcade','records'].includes(state)){
+  if(['title','maps','storymenu','settings','controls','padsetup','custom','name','squad','chapters','modes','arcade','records'].includes(state)){
     menuBg();
     if(state==='name'){
       header('ENLISTMENT',o+28,'#e3b22b',18);text("WHAT'S YOUR NAME, SOLDIER?",W/2,o+52,8,'#cfd3dc');
@@ -1576,6 +1651,7 @@ function drawScene(){
       text('DEAD BLOCK',W/2,o+24,24,'#c62a32');
       text('A ZOMBIE SURVIVAL GAME',W/2,o+36,6,'#8a8f9c');
       if(saber)text('SABERSPARK MODE',W/2,o+42,5.5,'#f28c28');
+      if(pad.on&&!pad.std&&!pad.saved)text('CONTROLLER NOT WORKING RIGHT? SETTINGS > CONTROLLER SETUP',W/2,H-12,5.5,'#f5a623');
     }
     if(state==='maps'){
       header(run.hard?'HARD MODE':'NORMAL MODE',o+14,run.hard?'#f55':'#e6e6e6',12);text('PICK A MAP',W/2,o+28,8,'#cfd3dc');
@@ -1592,8 +1668,22 @@ function drawScene(){
     if(state==='squad'){header('MILITARY',o+18,'#a8b878');wrap('NAME YOUR SQUAD. SELECT A NAME TO CHANGE IT. ONLY A RIFLE, NO PICKUPS, HEAL AT THE MEDIC STATION.',W-16,6).slice(0,3).forEach((l,i)=>text(l,W/2,o+30+i*8,6,'#8a8f9c'))}
     if(state==='controls'){
       header('CONTROLS',o+16,'#e6e6e6',14);panel(W/2-130,o+24,260,126);
-      const rows=[['KEYBOARD + MOUSE','#ffd84a'],['WASD MOVE · MOUSE AIM · CLICK SHOOT'],['ARROWS AIM + SHOOT · SHIFT/SPACE DASH'],['E PUNCH · Q DROP GUN · R RELOAD · F AIRSTRIKE'],['P PAUSE · M MUTE · STEAM DECK: SETTINGS > ARROW KEYS: MOVE'],['CONTROLLER','#ffd84a'],['L STICK MOVE · R STICK AIM + SHOOT · RT SHOOT'],['A DASH · X PUNCH · Y DROP · B RELOAD'],['START PAUSE'],['TOUCH','#ffd84a'],['DRAG BOTTOM-LEFT TO MOVE · DRAG ELSEWHERE TO AIM']];
+      const rows=[['KEYBOARD + MOUSE','#ffd84a'],['WASD MOVE · MOUSE AIM · CLICK SHOOT'],['ARROWS AIM + SHOOT · SHIFT/SPACE DASH'],['E PUNCH · Q DROP GUN · R RELOAD · F AIRSTRIKE'],['P PAUSE · M MUTE · STEAM DECK: SETTINGS > ARROW KEYS: MOVE'],['CONTROLLER','#ffd84a'],['L STICK MOVE · R STICK AIM + SHOOT · R2 SHOOT'],['L2/L1/R1 DASH · X PUNCH · Y DROP · B RELOAD'],['START PAUSE · MIXED UP? SETTINGS > CONTROLLER SETUP'],['TOUCH','#ffd84a'],['DRAG BOTTOM-LEFT TO MOVE · DRAG ELSEWHERE TO AIM']];
       rows.forEach(([t,c],i)=>text(t,W/2,o+36+i*11,c?8:6.5,c||'#cfd3dc'));
+    }
+    if(state==='padsetup'){
+      const S=padSetup;header('CONTROLLER SETUP',o+16,'#e6e6e6',13);panel(W/2-130,o+24,260,98);
+      if(!pad.on){text('NO CONTROLLER FOUND',W/2,o+56,9,'#f55');text('CONNECT ONE AND PRESS ANY BUTTON',W/2,o+72,6.5,'#cfd3dc')}
+      else if(S.step<PAD_STEPS.length){
+        const [k,t,d]=PAD_STEPS[S.step];
+        fitText(pad.id.toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/ +/g,' ').trim()||'CONTROLLER',W/2,o+34,6,'#8a8f9c',250);
+        text('STEP '+(S.step+1)+' OF '+PAD_STEPS.length,W/2,o+46,6.5,'#8a8f9c');
+        text(t,W/2,o+64,11,S.flash>0?'#9be35c':'#ffd84a');text('USED FOR: '+d,W/2,o+78,6.5,'#cfd3dc');
+        text(S.armed?'WAITING...':'LET GO OF EVERYTHING',W/2,o+92,6.5,S.armed?'#9be35c':'#f5a623');
+        fitText('INPUT: '+(pad.live||'NONE'),W/2,o+112,6,'#666',250);
+        g.fillStyle='#222';g.fillRect(W/2-100,o+100,200,3);g.fillStyle='#9be35c';g.fillRect(W/2-100,o+100,200*S.step/PAD_STEPS.length,3);
+      }
+      S.flash=Math.max(0,S.flash-1/60);
     }
     if(state==='custom'){
       header('CHARACTER',o+14,'#e6e6e6',13);panel(W/2-20,o+21,40,46,'#5b6478');
@@ -1888,7 +1978,7 @@ function drawHud(){
 const SPECIALS_SET=new Set(['rpg','laser','flamer','tesla']);
 let last=performance.now();
 function loop(now){
-  try{padPoll()}catch(e){padBlocked=true}
+  try{padPoll()}catch(e){if(e&&e.name==='SecurityError')padBlocked=true}
   const dt=clamp((now-last)/1000,0,.033);last=now;stateT+=dt;titleFade=Math.max(0,titleFade-dt);
   {let d2=dt;if(slowT>0){slowT-=dt;d2=dt*.35}if(state==='play'){update(d2);genTick(d2)}}
   if(P&&inRun()){const lt=state==='play'?1:0,k=Math.min(1,dt*4);leadX+=(Math.cos(P.aim)*16*lt-leadX)*k;leadY+=(Math.sin(P.aim)*12*lt-leadY)*k}

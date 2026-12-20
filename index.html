@@ -13,7 +13,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 <canvas id="c"></canvas>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
-const VERSION='3.01.0'; // bump with every update: middle number for new features, last number for fixes
+const VERSION='3.01.1'; // bump with every update: middle number for new features, last number for fixes
 let W,H,S;
 function resize(){S=Math.max(1,Math.min(innerWidth,innerHeight)/180);W=Math.round(innerWidth/S);H=Math.round(innerHeight/S);const d=Math.min(devicePixelRatio||1,3);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d)}
 addEventListener('resize',resize);resize();
@@ -642,7 +642,7 @@ function equip(type,data){
 }
 function dropGun(){
   if(state!=='play'||P.gun==='pistol'||run.mode==='military')return;
-  D.push({x:P.x+Math.cos(P.aim)*10,y:P.y+4+Math.sin(P.aim)*10,type:'gun',gun:P.gun,data:curGun(),life:45,lock:true});
+  D.push({x:P.x+Math.cos(P.aim)*10,y:P.y+4+Math.sin(P.aim)*10,type:'gun',gun:P.gun,data:curGun(),life:10,lock:true});
   emptyGun();beep(220,.08,'square',.05);
 }
 function refillAll(){

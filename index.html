@@ -32,7 +32,8 @@ let seed=1;const srnd=(a=0,b=1)=>{seed=(seed*16807)%2147483647;return a+(seed/21
 const load=(k,d)=>{try{const v=localStorage.getItem('deadblock-'+k);return v===null?d:v}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem('deadblock-'+k,v)}catch(e){}};
 const opt={};
-for(const[k,d]of[['blood',1],['sound',1],['music',1],['shake',1],['assist',1],['based',0]])opt[k]=load(k,d?'on':'off')==='on';
+const steamLike=/Steam|SteamOS|Valve/i.test(navigator.userAgent||'');
+for(const[k,d]of[['blood',1],['sound',1],['music',1],['shake',1],['assist',1],['based',0],['arrowmove',steamLike?1:0]])opt[k]=load(k,d?'on':'off')==='on';
 const flip=k=>{opt[k]=!opt[k];store(k,opt[k]?'on':'off')};
 let bestW=0;try{bestW=+localStorage.getItem('deadblock')||0}catch(e){}
 let bestS=+load('standbest',0)||0,bestM=+load('milbest',0)||0;
@@ -1001,7 +1002,8 @@ function playerDeath(){
   saveBest();awardXP(run.mode==='story'?runKills:runXP());
 }
 function playerUpdate(dt){
-  let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0),my=(keys.KeyS?1:0)-(keys.KeyW?1:0);
+  // with ARROW KEYS: MOVE (for Steam Deck's keyboard+mouse layout) the arrows move you and the mouse aims
+  let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+(opt.arrowmove?(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0):0),my=(keys.KeyS?1:0)-(keys.KeyW?1:0)+(opt.arrowmove?(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0):0);
   if(moveT){mx=(moveT.x-moveT.ox)/18;my=(moveT.y-moveT.oy)/18}
   if(pad.mx||pad.my){mx=pad.mx;my=pad.my}
   const m=Math.hypot(mx,my);if(m>1){mx/=m;my/=m}
@@ -1013,7 +1015,8 @@ function playerUpdate(dt){
   moveBody(P,mx*v,my*v,3.5,3);
 
   const c=cam();let firing=false;
-  const ax=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ay=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+  const ax=opt.arrowmove?0:(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ay=opt.arrowmove?0:(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+  if(opt.arrowmove&&aimSrc!=='mouse'&&P.moving)P.aim=Math.atan2(P.dy,P.dx);
   if(ax||ay){P.aim=Math.atan2(ay,ax);firing=true;aimSrc='keys'}
   if(aimSrc==='mouse'&&!touch)P.aim=Math.atan2(mouse.y+c.y-P.y,mouse.x+c.x-P.x);
   if(mouse.down){P.aim=Math.atan2(mouse.y+c.y-P.y,mouse.x+c.x-P.x);firing=true}
@@ -1323,7 +1326,8 @@ function menu(){
     case'storymenu':{const c=+load('storych',0)||0;return list([L('NEW STORY',openName,{fill:'#5a4a1f'}),...(c>0?[L('CONTINUE: CHAPTER '+(c+1),()=>startStory(c))]:[]),...(+load('storymax',0)>0?[L('CHAPTER SELECT',()=>openScreen('chapters'))]:[]),L('BACK',()=>openScreen('title'),{fill:'#2c3550'})],o+98,17,21)}
     case'chapters':{const m=+load('storymax',0)||0;return list([...CH.map((c,i)=>i<=m?L(c.title+': '+c.sub,()=>startStory(i)):L(c.title+': LOCKED',()=>beep(110,.2,'square',.06),{dis:true})),L('BACK',()=>openScreen('storymenu'),{fill:'#2c3550'})],o+40,16,19)}
     case'settings':return list([...[['BLOOD','blood'],['SOUND','sound'],['MUSIC','music'],['SCREEN SHAKE','shake'],['AIM ASSIST','assist']].map(([n,k])=>L(n+': '+onoff(k),()=>flip(k),{fill:opt[k]?'#2c4030':'#333'})),
-      L('CONTROLS',()=>openScreen('controls')),L('BACK',()=>openScreen('title'),{fill:'#2c3550'})],o+34,18,20);
+      L('ARROW KEYS: '+(opt.arrowmove?'MOVE':'AIM'),()=>flip('arrowmove'),{fill:opt.arrowmove?'#2a6b9a':'#333',desc:opt.arrowmove?'ARROWS MOVE, MOUSE AIMS. USE THIS ON STEAM DECK':'ARROWS AIM AND SHOOT. WASD MOVES'}),
+      L('CONTROLS',()=>openScreen('controls')),L('BACK',()=>openScreen('title'),{fill:'#2c3550'})],o+34,15,17,H-10);
     case'name':return list([L('START STORY',confirmName,{fill:'#5a4a1f'}),L('BACK',()=>{nameInput.blur();openScreen('storymenu')},{fill:'#2c3550'})],o+118,18,22);
     case'squad':return list([...[playerName,...squadNames].map((n,i)=>L((i?'SOLDIER '+i:'YOU')+': '+(squadEdit===i?n+((performance.now()/400|0)%2?'_':' '):n),()=>editSquad(i),{fill:squadEdit===i?'#3a4a2a':'#2a2e24'})),
       L('START MISSION',()=>{finishSquadEdit();startRun('military')},{fill:'#56603a'}),L('BACK',()=>{finishSquadEdit();openScreen('modes')},{fill:'#2c3550'})],o+54,16,19);
@@ -1453,10 +1457,11 @@ function padPoll(){
   const dz=(x,y)=>{const m=Math.hypot(x,y);return m<.22?[0,0]:[x/m*Math.min(1,(m-.22)/.7),y/m*Math.min(1,(m-.22)/.7)]};
   const edge=(n,v)=>{const was=pad.prev[n];pad.prev[n]=v;return v&&!was};
   const press=code=>{dispatchEvent(new KeyboardEvent('keydown',{code}));dispatchEvent(new KeyboardEvent('keyup',{code}))};
-  const[lx,ly]=dz(ax(0),ax(1)),[rx,ry]=dz(ax(2),ax(3));
+  const std=gp.mapping==='standard'||gp.axes.length<=4,[lx,ly]=dz(ax(0),ax(1)),[rx,ry]=std?dz(ax(2),ax(3)):dz(ax(3),ax(4));
+  const hatX=!std&&gp.axes.length>=8?Math.round(ax(6)):0,hatY=!std&&gp.axes.length>=8?Math.round(ax(7)):0;
   if([0,1,2,3,4,5,7,9].some(b)||lx||ly||rx||ry){touch=false;unlock()}
   if(edge('saber',b(10)&&b(11)))toggleSaber();
-  const up=b(12)||ly<-.6,down=b(13)||ly>.6,left=b(14)||lx<-.6,right=b(15)||lx>.6;
+  const up=b(12)||hatY<0||ly<-.6,down=b(13)||hatY>0||ly>.6,left=b(14)||hatX<0||lx<-.6,right=b(15)||hatX>0||lx>.6;
   const eu=edge('u',up),ed=edge('d',down),el=edge('l',left),er=edge('r',right),ea=edge('a',b(0)),eb=edge('b',b(1)),ex=edge('x',b(2)),ey=edge('y',b(3)),es=edge('s',b(9)),elb=edge('lb',b(4)),erb=edge('rb',b(5));
   if(state==='boot'||state==='card'||state==='talk'||state==='ending'){if(ea||es)press('Enter');if(eb&&state==='talk')press('Escape');return}
   if(state!=='play'){
@@ -1464,8 +1469,8 @@ function padPoll(){
     if(ea)press('Enter');if(eb)press('Escape');if(es&&state==='paused')press('KeyP');
     return;
   }
-  pad.mx=lx+(b(14)?-1:0)+(b(15)?1:0);pad.my=ly+(b(12)?-1:0)+(b(13)?1:0);
-  pad.ax=rx;pad.ay=ry;pad.fire=ax(7)>.3||b(7)||b(6);
+  pad.mx=lx+(b(14)||hatX<0?-1:0)+(b(15)||hatX>0?1:0);pad.my=ly+(b(12)||hatY<0?-1:0)+(b(13)||hatY>0?1:0);
+  pad.ax=rx;pad.ay=ry;pad.fire=b(7)||b(6)||(!std&&gp.axes.length>=6&&ax(5)>0);
   if(ea||elb||erb)dash();if(ex)punch();if(ey){if(run.mode==='military')airstrike();else dropGun()}if(eb)startReload();if(es)togglePause();
 }
 // ---------- drawing ----------
@@ -1587,7 +1592,7 @@ function drawScene(){
     if(state==='squad'){header('MILITARY',o+18,'#a8b878');wrap('NAME YOUR SQUAD. SELECT A NAME TO CHANGE IT. ONLY A RIFLE, NO PICKUPS, HEAL AT THE MEDIC STATION.',W-16,6).slice(0,3).forEach((l,i)=>text(l,W/2,o+30+i*8,6,'#8a8f9c'))}
     if(state==='controls'){
       header('CONTROLS',o+16,'#e6e6e6',14);panel(W/2-130,o+24,260,126);
-      const rows=[['KEYBOARD + MOUSE','#ffd84a'],['WASD MOVE · MOUSE AIM · CLICK SHOOT'],['ARROWS AIM + SHOOT · SHIFT/SPACE DASH'],['E PUNCH · Q DROP GUN · R RELOAD · F AIRSTRIKE'],['P PAUSE · M MUTE'],['CONTROLLER','#ffd84a'],['L STICK MOVE · R STICK AIM + SHOOT · RT SHOOT'],['A DASH · X PUNCH · Y DROP · B RELOAD'],['START PAUSE'],['TOUCH','#ffd84a'],['DRAG BOTTOM-LEFT TO MOVE · DRAG ELSEWHERE TO AIM']];
+      const rows=[['KEYBOARD + MOUSE','#ffd84a'],['WASD MOVE · MOUSE AIM · CLICK SHOOT'],['ARROWS AIM + SHOOT · SHIFT/SPACE DASH'],['E PUNCH · Q DROP GUN · R RELOAD · F AIRSTRIKE'],['P PAUSE · M MUTE · STEAM DECK: SETTINGS > ARROW KEYS: MOVE'],['CONTROLLER','#ffd84a'],['L STICK MOVE · R STICK AIM + SHOOT · RT SHOOT'],['A DASH · X PUNCH · Y DROP · B RELOAD'],['START PAUSE'],['TOUCH','#ffd84a'],['DRAG BOTTOM-LEFT TO MOVE · DRAG ELSEWHERE TO AIM']];
       rows.forEach(([t,c],i)=>text(t,W/2,o+36+i*11,c?8:6.5,c||'#cfd3dc'));
     }
     if(state==='custom'){

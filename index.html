@@ -13,7 +13,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 <canvas id="c"></canvas>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
-const VERSION='3.00.0'; // bump with every update: middle number for new features, last number for fixes
+const VERSION='3.01.0'; // bump with every update: middle number for new features, last number for fixes
 let W,H,S;
 function resize(){S=Math.max(1,Math.min(innerWidth,innerHeight)/180);W=Math.round(innerWidth/S);H=Math.round(innerHeight/S);const d=Math.min(devicePixelRatio||1,3);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d)}
 addEventListener('resize',resize);resize();
@@ -1011,7 +1011,7 @@ function nextWave(){
 function startRun(mode,o={}){
   run={mode,hard:!!o.hard,map:o.map||'city'};story=null;res=null;
   armyLook=mode==='military';buildHero();
-  setMap(mode==='stand'?'ruins':mode==='military'?'base':mode==='bossrush'?'desert':mode==='gungame'?'snow':run.map);clearWorld();resetPlayer();overMsg='';resetRunStats();brRest=0;
+  setMap(mode==='infection'?'city':mode==='stand'?'ruins':mode==='military'?'base':mode==='bossrush'?'desert':mode==='gungame'?'snow':run.map);clearWorld();resetPlayer();overMsg='';resetRunStats();brRest=0;
   if(mode==='bossrush'){equip('smg');equip('shotgun')}
   if(mode==='gungame')run.gg={lvl:0,kills:0};
   if(mode==='military'){run.kills={YOU:0};squadNames.forEach(n=>run.kills[n]=0);setGun(newGun('rifle'));med={x:220,y:310,r:15};
@@ -1024,6 +1024,7 @@ function startRun(mode,o={}){
   flashT=opt.based?1.6:0;flashK=2/3;flow();
   if(mode==='stand'){res={money:100,wood:12,stone:0,metal:0,bought:{}};openShop();shopMsg='PROTECT THE GENERATOR. IT KEEPS THE LIGHTS ON';shopMsgT=4}
   else if(mode==='bossrush')bossRushWave();
+  else if(mode==='infection')startInfection();
   else{nextWave();if(mode==='gungame'){toSpawn=Infinity;msgT=2}}
 }
 function openShop(){openScreen('shop');shopPage='main';B=[];E=[];HZ=[];moveT=aimT=null;mouse.down=false}
@@ -1034,6 +1035,7 @@ function saveBest(){
   if(run.mode==='waves'&&score>bestW){bestW=score;try{localStorage.setItem('deadblock',bestW)}catch(e){}}
   if(run.mode==='stand'&&score>bestS){bestS=score;store('standbest',bestS)}
   if(run.mode==='military'&&score>bestM){bestM=score;store('milbest',bestM)}
+  if(run.mode==='infection'&&score>(meta.best.infection||0)){meta.best.infection=score;run.newBest=score>0;saveMeta()}
 }
 function playerDeath(){
   state='dying';stateT=0;tune([392,330,262,196],'sawtooth');moveT=aimT=null;mouse.down=false;
@@ -1162,7 +1164,7 @@ function zombiesUpdate(dt){
     if(z.touchGen&&gen&&gen.hp>0&&state==='play'){z.genT+=dt;if(z.genT>=1){z.genT-=1;damageGen()}}else z.genT=0;
     if(run.mode==='stand'){const sp=spikeAt(z.x,z.y);if(sp){z.spk=(z.spk||0)+dt;if(z.spk>=1){z.spk=0;damage(z,1,0,0,false);burst(z.x,z.y,'#aaa',4)}}}
     if(z.bash&&z.bash.lvl>0){z.bash.hp-=dt*1.5*z.t.k*(z.boss?4:1);if(z.bash.hp<=0)breakBar(z.bash)}
-    if(!z.inv&&d<z.t.r+4&&P.inv<=0&&P.dash<=0&&state==='play'){
+    if(!z.inv&&z.t.beh!=='root'&&d<z.t.r+4&&P.inv<=0&&P.dash<=0&&state==='play'){
       if(z.boss||z.t.beh==='dog')hurtPlayer();
       else if(z.t.beh==='bloat')kill(z);
       else{hurtPlayer();z.dead=true;burst(z.x,z.y,'#556',8)}
@@ -1279,7 +1281,7 @@ function update(dt){
   if(brRest>0){brRest-=dt;if(brRest<=0)bossRushWave()}
   const pw=power();
   if(pw>0){rainT-=dt;while(rainT<=0){rain.push({x:rnd(10,W-10),y:-8,v:rnd(90,190),size:rnd(8,14)|0});rainT+=.025/pw}for(const t of rain)t.y+=t.v*dt;rain=rain.filter(t=>t.y<H+14)}else rain=[];
-  if(run.mode!=='story'){const nt=Math.floor(score/1200);if(nt>tier){for(const z of Z){z.hp+=nt-tier;z.max+=nt-tier}tier=nt}}
+  if(run.mode!=='story'&&run.mode!=='infection'){const nt=Math.floor(score/1200);if(nt>tier){for(const z of Z){z.hp+=nt-tier;z.max+=nt-tier}tier=nt}}
   if(run.mode==='waves'||run.mode==='military'){elapsed+=dt;boost=Math.pow(1.05,Math.floor(elapsed/15))}else boost=1;
   stepT-=dt;if(P.moving&&stepT<=0){noise(.06,.22,1100);stepT=19/P.sp}
   zStepT-=dt;if(zStepT<=0&&Z.length){const near=Math.min(...Z.map(z=>Math.hypot(z.x-P.x,z.y-P.y)));if(near<200)noise(.11,.3*(1-near/240),260);zStepT=Math.max(.09,.42/Math.sqrt(Z.length)/boost)}
@@ -1287,7 +1289,7 @@ function update(dt){
   if(state!=='play')return;
   if(P.hp<=0)playerDeath();
   else if(run.mode==='bossrush'){if(!brRest&&!Z.some(z=>!z.dead))bossRushCleared()}
-  else if(run.mode!=='story'&&toSpawn===0&&!Z.some(z=>!z.dead)){
+  else if(run.mode!=='story'&&run.mode!=='infection'&&toSpawn===0&&!Z.some(z=>!z.dead)){
     B=[];E=[];HZ=[];moveT=aimT=null;mouse.down=false;
     if(run.mode==='military')for(const f of friends)if(f.kind==='squad')callout(f,pickOne(['CLEAR!','AREA SECURE!','ALL CLEAR!']));
     if(run.mode!=='stand'){openScreen('upgrade');tune([440,523,659,880]);choices=[...UPS].filter(u=>!u[3]||u[3]()).sort(()=>Math.random()-.5).slice(0,3)}
@@ -1314,7 +1316,7 @@ function list(items,top,h,step,bottom=H-4,w=144){
   items.more=[start>0,start+vis<items.length];return items;
 }
 function cards(){const w=Math.min(W-20,170),h=32;return choices.map((c,i)=>({x:(W-w)/2,y:H/2-44+i*(h+6),w,h,act:()=>pick(i)}))}
-function pick(i){if(state!=='upgrade'||stateT<.4||!choices[i])return;choices[i][2]();tune([440,659]);nextWave()}
+function pick(i){if(state!=='upgrade'||stateT<.4||!choices[i])return;choices[i][2]();tune([440,659]);if(run.mode==='infection'){state='play';stateT=1;return}nextWave()}
 function costText(c){return[c.money?'$'+c.money:'',c.wood?c.wood+' WOOD':'',c.stone?c.stone+' STONE':'',c.metal?c.metal+' METAL':''].filter(Boolean).join(' + ')}
 function canPay(c){return(res.money>=(c.money||0))&&(res.wood>=(c.wood||0))&&(res.stone>=(c.stone||0))&&(res.metal>=(c.metal||0))}
 function buy(c,fn,ok=()=>true){return()=>{
@@ -1353,7 +1355,7 @@ function shopItems(){
 function menu(){
   const o=top0();
   switch(state){
-    case'title':return list([L('PLAY',()=>openScreen('modes'),{fill:'#b3262d',desc:'NORMAL, HARD, MILITARY AND LAST STAND'}),
+    case'title':return list([L('PLAY',()=>openScreen('modes'),{fill:'#b3262d',desc:'NORMAL, HARD, MILITARY, LAST STAND, INFECTION'}),
       L('STORY',()=>openScreen('storymenu'),{fill:'#5a4a1f',desc:'7 CHAPTERS. FIND OUT WHO IS BEHIND THE BOMBINGS'}),
       L('ARCADE',()=>openScreen('arcade'),{fill:'#8e5bd6',desc:'BOSS RUSH AND GUN GAME'}),
       L('CHARACTER',()=>openScreen('custom'),{fill:'#4a3b6b',desc:'CHANGE YOUR LOOK AND WEAR UNLOCKED HATS'}),
@@ -1364,12 +1366,13 @@ function menu(){
       L('HARD',()=>{run.hard=true;openScreen('maps')},{fill:'#5a1f28',desc:'2 HEARTS, FASTER ZOMBIES, ELITES AND 1.5X SCORE'}),
       L('MILITARY',()=>{squadEdit=-1;openScreen('squad')},{fill:'#56603a',desc:'FIGHT ALONGSIDE A SQUAD OF 3 SOLDIERS'}),
       L('LAST STAND',()=>startRun('stand'),{fill:'#2f4a26',desc:'DEFEND THE GENERATOR THROUGH THE NIGHT'}),
+      L('INFECTION',()=>startRun('infection'),{fill:'#5a1f5a',desc:'DESTROY THE SPREADING ROOTS AND SAVE CITIZENS. ENDLESS'}),
       L('BACK',()=>openScreen('title'),{fill:'#2c3550'})],o+50,17,20,H-10);
     case'arcade':return list([L('BOSS RUSH',()=>startRun('bossrush'),{fill:'#ff3df0',desc:'BEAT 8 BOSS ROUNDS AS FAST AS YOU CAN'}),
       L('GUN GAME',()=>startRun('gungame'),{fill:'#ffd84a',desc:'EVERY 4 KILLS UPGRADES YOUR GUN. WIN WITH A PUNCH'}),
       L('BACK',()=>openScreen('title'),{fill:'#2c3550'})],o+104,17,20,H-10);
     case'records':{const it=[L('MEDALS',()=>openScreen('medals'),{fill:'#8a6a10',x:W/2-75,y:o+159,w:72,h:15}),L('BACK',()=>openScreen('title'),{fill:'#2c3550',x:W/2+3,y:o+159,w:72,h:15})];it.more=[false,false];return it}
-    case'medals':return list([L('BACK',()=>openScreen('records'),{fill:'#2c3550'})],o+166,13,15);
+    case'medals':return list([L('BACK',()=>openScreen('records'),{fill:'#2c3550'})],o+168,11,13);
     case'maps':return list([...PLAYMAPS.map(k=>L(MAPDEFS[k].name,()=>startRun('waves',{hard:run.hard,map:k}))),L('BACK',()=>openScreen('modes'),{fill:'#2c3550'})],o+100,15,18);
     case'storymenu':{const c=+load('storych',0)||0;return list([L('NEW STORY',openName,{fill:'#5a4a1f'}),...(c>0?[L('CONTINUE: CHAPTER '+(c+1),()=>startStory(c))]:[]),...(+load('storymax',0)>0?[L('CHAPTER SELECT',()=>openScreen('chapters'))]:[]),L('BACK',()=>openScreen('title'),{fill:'#2c3550'})],o+98,17,21)}
     case'chapters':{const m=+load('storymax',0)||0;return list([...CH.map((c,i)=>i<=m?L(c.title+': '+c.sub,()=>startStory(i)):L(c.title+': LOCKED',()=>beep(110,.2,'square',.06),{dis:true})),L('BACK',()=>openScreen('storymenu'),{fill:'#2c3550'})],o+40,16,19)}
@@ -1819,7 +1822,7 @@ function drawScene(){
   if(state==='over'){
     g.fillStyle=`rgba(32,0,0,${Math.min(.8,stateT)})`;g.fillRect(0,0,W,H);
     if(run.mode==='story'){text('MISSION FAILED',W/2,o+60,20,'#f55');text(CH[story.ch].title+': '+CH[story.ch].sub,W/2,o+82,9,'#cfd3dc')}
-    else drawResults(o,overMsg?'LIGHTS OUT':'YOU DIED','#f55',overMsg);
+    else drawResults(o,overMsg?(run.mode==='infection'?'CITY LOST':'LIGHTS OUT'):'YOU DIED','#f55',overMsg);
     buttons(menu());
   }
 }
@@ -1829,7 +1832,7 @@ function drawResults(o,title,col,sub){
   text(title,W/2,o+28,20,col);if(sub)text(sub,W/2,o+38,6.5,'#cfd3dc');
   panel(W/2-pw/2,o+44,pw,82,col);
   if(arcade){fitText('TIME '+clock(runT)+(sm.newBest||run.newBest?'  NEW BEST!':''),W/2,o+57,10,'#ffd84a',fw);fitText('BEST '+(meta.best[run.mode]?clock(meta.best[run.mode]):'--')+(run.mode==='bossrush'?' · ROUND '+wave+'/'+BR_ROUNDS.length:' · LEVEL '+(run.gg.lvl+1)+'/'+GG.length),W/2,o+69,7,'#cfd3dc',fw)}
-  else{fitText('SCORE '+score+(run.newBest?'  NEW BEST!':''),W/2,o+57,10,'#ffd84a',fw);fitText('WAVE '+wave+' · TIME '+clock(runT)+' · BEST '+bestFor(),W/2,o+69,7,'#cfd3dc',fw)}
+  else{fitText('SCORE '+score+(run.newBest?'  NEW BEST!':''),W/2,o+57,10,'#ffd84a',fw);fitText((run.mode==='infection'&&INF?'ROOTS '+INF.killed+' · RESCUED '+INF.rescued:'WAVE '+wave)+' · TIME '+clock(runT)+' · BEST '+bestFor(),W/2,o+69,7,'#cfd3dc',fw)}
   if(run.mode==='military'&&run.kills)fitText(Object.entries(run.kills).map(([n,k])=>(n==='YOU'?playerName:n).slice(0,8)+' '+k).join(' · '),W/2,o+80,6,'#c8d8a0',fw);
   else fitText('KILLS '+runKills+' · ACCURACY '+accuracy()+'% · BEST COMBO '+bestCombo,W/2,o+80,7,'#cfd3dc',fw);
   const lv=levelOf(meta.xp),bw=Math.min(140,pw-20);text('+'+sm.xp+' XP',W/2-bw/2,o+96,8,'#9be35c','left');text('LV '+lv.L,W/2+bw/2,o+96,8,'#9be35c','right');
@@ -1845,7 +1848,7 @@ function drawRecords(o){
   const rows=[['NORMAL BEST',bestW],['HARD BEST',meta.best.hard||0],['MILITARY BEST',bestM],['LAST STAND BEST',bestS],
     ['BOSS RUSH BEST',meta.best.bossrush?clock(meta.best.bossrush):'--'],['GUN GAME BEST',meta.best.gungame?clock(meta.best.gungame):'--'],
     ['STORY',(meta.best.story?'COMPLETE':'CHAPTER '+(mx+1)+'/'+CH.length)],['DOG TAGS',JSON.parse(load('tags','[]')).length+'/'+TAGTOTAL],
-    ['TOTAL KILLS',meta.kills],['BOSSES DEFEATED',meta.bosses],['RUNS PLAYED',meta.runs],['TIME PLAYED',(t/3600|0)+'H '+((t%3600)/60|0)+'M']];
+    ['TOTAL KILLS',meta.kills],['BOSSES DEFEATED',meta.bosses],['INFECTION BEST',meta.best.infection||0],['TIME PLAYED',(t/3600|0)+'H '+((t%3600)/60|0)+'M']];
   rows.forEach(([a,b],i)=>{
     if(two){const cx=i%2?W/2+6:W/2-110,y=o+60+(i>>1)*12;text(a,cx,y,6,'#8a8f9c','left');text(b,cx+104,y,7,'#e6e6e6','right')}
     else{const y=o+57+i*7.4;text(a,x0+8,y,5.5,'#8a8f9c','left');text(b,x0+pw-8,y,6,'#e6e6e6','right')}
@@ -1899,7 +1902,7 @@ function drawWorld(){
   if(deathPool&&opt.blood){const k=state==='over'?1:clamp((stateT-.4)/1.4,0,1),e=1-Math.pow(1-k,3);
     for(const b of deathPool.blobs){g.fillStyle='#6a0a14';g.beginPath();g.ellipse(deathPool.x+b.dx*e,deathPool.y+b.dy*e,b.r*e*1.3,b.r*e*.6,0,0,7);g.fill()}
     for(const b of deathPool.blobs){g.fillStyle='#8e1220';g.beginPath();g.ellipse(deathPool.x+b.dx*e-1,deathPool.y+b.dy*e-1,b.r*e*.8,b.r*e*.35,0,0,7);g.fill()}}
-  drawCorpses();
+  drawInfectionGround();drawCorpses();
   if(shade)actor(SHADE,shade.x,shade.y,1,1,false,false);
   const actors=[];
   for(const n of npcs)actors.push({y:n.y,f:()=>{actor(n.img==='eamon'?EAMON:NPCIMG[n.img],n.x,n.y,1,n.x>P.x?-1:1,false,false);if(!n.static&&!n.done){const p=Math.sin(performance.now()/200)*1.5;text('!',n.x,n.y-9+p,8,'#ffd84a')}}});
@@ -1909,6 +1912,7 @@ function drawWorld(){
     else if(f.kind==='k9'){actor(DOG,f.x,f.y,1.15,f.face,f.bite>0,f.moving);nameTag('SCOOBY',f.x,f.y-9,'#fff')}
     else if(f.kind==='squad'){actor(f.img,f.x,f.y,1,f.face,false,f.moving);drawGun(f.x,f.y+1,f.aim,GUNS.rifle.img);nameTag(f.name,f.x,f.y-10,'#c8d8a0');if(f.say){const w=textW(f.say.t,5.5)+6;g.fillStyle='rgba(240,240,230,.92)';g.fillRect(Math.round(f.x-w/2),Math.round(f.y-27),Math.round(w),9);g.fillRect(Math.round(f.x-1),Math.round(f.y-18),2,2);text(f.say.t,f.x,f.y-20,5.5,'#222')}}
     else{if(f.dead){g.save();g.translate(f.x,f.y);g.rotate(Math.PI/2);g.drawImage(PUG,-6,-4);g.restore()}else{actor(PUG,f.x,f.y,1,f.face,f.bite>0,f.moving||f.wild);if(f.wild)text('!',f.x,f.y-8+Math.sin(performance.now()/200)*1.5,8,'#d9b27c')}}}});
+  if(INF)for(const c of INF.cit)actors.push({y:c.y,f:()=>drawCitizen(c)});
   for(const z of Z)actors.push({y:z.y,f:()=>{
     if(z.inv){g.strokeStyle='rgba(140,200,230,.6)';g.lineWidth=1;for(let i=0;i<2;i++){g.beginPath();g.ellipse(z.x,z.y+4,8+i*6+Math.sin(runT*6)*2,3+i*2,0,0,7);g.stroke()}return}
     if(['butcher','tank','zero'].includes(z.boss)&&(z.state==='wind'||z.state==='slam')){g.strokeStyle='#ff3b30';g.lineWidth=2;g.beginPath();g.arc(z.x,z.y,24,0,7);g.stroke()}
@@ -2018,7 +2022,7 @@ function drawHud(){
     for(const t of rain)text('TPD',t.x,t.y,t.size,'#fff');g.globalAlpha=1;
   }
   const slots=maxHp()+P.bonus,g0=GUNS[P.gun],am=tpd>0?'∞':P.gun==='pistol'||P.ammo===Infinity?P.mag:reloadMode()?P.mag+'/'+P.ammo:P.mag;
-  const wl=run.mode==='story'?CH[story.ch].sub:run.mode==='bossrush'?'ROUND '+wave+'/'+BR_ROUNDS.length:run.mode==='gungame'?'LEVEL '+(run.gg.lvl+1)+'/'+GG.length+' · '+run.gg.kills+'/'+(GG[run.gg.lvl]==='fists'?1:GG_NEED):'WAVE '+wave+(run.hard?' · HARD':'')+(run.mode==='military'&&P.strikes?' · AIR '+P.strikes:'');
+  const wl=run.mode==='infection'?'INFECTION · LV '+infLvl():run.mode==='story'?CH[story.ch].sub:run.mode==='bossrush'?'ROUND '+wave+'/'+BR_ROUNDS.length:run.mode==='gungame'?'LEVEL '+(run.gg.lvl+1)+'/'+GG.length+' · '+run.gg.kills+'/'+(GG[run.gg.lvl]==='fists'?1:GG_NEED):'WAVE '+wave+(run.hard?' · HARD':'')+(run.mode==='military'&&P.strikes?' · AIR '+P.strikes:'');
   panel(2,2,Math.max(slots*9+6,textW(am,8)+g0.img.width+16,textW(wl,8)+10,62),res?(saber||sabT>0?60:50):(saber||sabT>0?49:39),'#3a3f4a');
   for(let i=0;i<slots;i++){const img=i>=maxHp()?HEARTS.gold:i<P.hp?(saber?HEARTS.orange:HEARTS.red):HEARTS.empty;const pulse=i===P.hp-1&&P.hp===1&&(performance.now()/300|0)%2;g.drawImage(img,6+i*9,6-(pulse?1:0))}
   if(run.mode==='story')text(CH[story.ch].sub,6,23,7,'#e3b22b','left');else text(wl,6,23,8,run.hard?'#f88':'#fff','left');
@@ -2040,7 +2044,7 @@ function drawHud(){
   if(state==='play'){
     if(P.healing){const x=Math.round(P.x-cam().x),y=Math.round(P.y-cam().y)-20;text('HEALING',x,y,7,'#8f8');g.fillStyle='#000a';g.fillRect(x-17,y+3,34,4);g.fillStyle='#6f6';g.fillRect(x-16,y+4,32*((P.hp+(P.healAcc||0))/maxHp()),2)}
     if(P.reload>0){const x=Math.round(P.x-cam().x),y=Math.round(P.y-cam().y)-18;text('RELOADING',x,y,7,'#c8c8c8');g.fillStyle='#000a';g.fillRect(x-17,y+3,34,4);g.fillStyle='#c8c8c8';g.fillRect(x-16,y+4,32*(1-P.reload/P.reloadMax),2)}
-    if(msgT>0&&run.mode!=='story'){const bn=run.mode==='bossrush'?(wave===BR_ROUNDS.length?'FINAL ROUND':'ROUND '+wave):run.mode==='gungame'?'GUN GAME':wave%5===0?'BOSS WAVE':'WAVE '+wave;text(bn,W/2,H*.3,18,run.mode==='bossrush'||wave%5===0&&run.mode!=='gungame'?'#ff3df0':'#9be35c')}
+    if(msgT>0&&run.mode!=='story'){const bn=run.mode==='infection'?'STOP THE INFECTION':run.mode==='bossrush'?(wave===BR_ROUNDS.length?'FINAL ROUND':'ROUND '+wave):run.mode==='gungame'?'GUN GAME':wave%5===0?'BOSS WAVE':'WAVE '+wave;text(bn,W/2,H*.3,18,run.mode==='bossrush'||wave%5===0&&run.mode!=='gungame'?'#ff3df0':'#9be35c')}
     if(touch){
       g.strokeStyle='#fff8';g.lineWidth=1;
       if(moveT){g.beginPath();g.arc(moveT.ox,moveT.oy,18,0,7);g.stroke();g.fillStyle='#fff6';g.fillRect(moveT.x-4,moveT.y-4,8,8)}
@@ -2074,7 +2078,7 @@ function loop(now){
     for(const t of TXT){t.y-=14*dt;t.life-=dt}TXT=TXT.filter(t=>t.life>0);
     for(const a of ARCS)a.life-=dt;ARCS=ARCS.filter(a=>a.life>0);
   }
-  musicTick(state==='boot'?'':state==='ending'?'ending':inRun()?(Z.some(z=>z.boss&&!z.dead)?'boss':run.mode==='story'?'story':run.mode==='bossrush'?'boss':run.mode==='gungame'?'hard':run.mode==='military'?'military':run.mode==='stand'?'stand':run.hard?'hard':'waves'):'menu');
+  musicTick(state==='boot'?'':state==='ending'?'ending':inRun()?(Z.some(z=>z.boss&&!z.dead)?'boss':run.mode==='story'?'story':run.mode==='bossrush'?'boss':run.mode==='gungame'?'hard':run.mode==='military'?'military':run.mode==='stand'?'stand':run.mode==='infection'?'hard':run.hard?'hard':'waves'):'menu');
   draw();requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -2230,7 +2234,7 @@ function winRun(){
 }
 function bestFor(){
   if(run.mode==='stand')return bestS;if(run.mode==='military')return bestM;
-  if(run.mode==='waves')return run.hard?(meta.best.hard||0):bestW;return 0;
+  if(run.mode==='waves')return run.hard?(meta.best.hard||0):bestW;if(run.mode==='infection')return meta.best.infection||0;return 0;
 }
 // =====================================================================
 //  VERSION 3: new maps, weapons, upgrades, enemies, bosses, medals
@@ -2465,8 +2469,8 @@ function drawToast(){
 }
 function drawMedals(o){
   const n=Object.keys(meta.ach).length,pw=Math.min(280,W-8),x0=W/2-pw/2,cw=pw/2-6;
-  header('MEDALS',o+14,'#ffd84a',13);text(n+' / '+MEDALS.length+' UNLOCKED',W/2,o+26,6.5,'#cfd3dc');panel(x0,o+30,pw,132,'#8a6a10');
-  MEDALS.forEach(([id,nm,ds],i)=>{const got=meta.ach[id],cx=x0+6+(i%2)*(pw/2),y=o+42+(i>>1)*15.5;
+  header('MEDALS',o+14,'#ffd84a',13);text(n+' / '+MEDALS.length+' UNLOCKED',W/2,o+26,6.5,'#cfd3dc');panel(x0,o+30,pw,136,'#8a6a10');
+  MEDALS.forEach(([id,nm,ds],i)=>{const got=meta.ach[id],cx=x0+6+(i%2)*(pw/2),y=o+41+(i>>1)*14.2;
     g.fillStyle=got?'#ffd84a':'#333';g.fillRect(cx,y-6,6,6);if(got){g.fillStyle='#8a6a10';g.fillRect(cx+2,y-4,2,2)}
     fitText(nm,cx+10,y,6.5,got?'#ffe9a0':'#666',cw-10,'left');fitText(ds,cx+10,y+6.5,5,got?'#a8a08a':'#4a4a4a',cw-10,'left')});
 }
@@ -2483,6 +2487,146 @@ onKillExtras=function(z){_onKillExtras(z);if(P.vamp){P.vampN=(P.vampN||0)+1;if(P
 STORYFN.voss=function(){for(const z of Z)z.dead=true;Z=[];E=[];HZ=[];npcs.push({x:340,y:200,img:'voss',static:true})};
 NPCIMG.voss=VOSS;NPCIMG.kid=sprite(['........','..hhhh..','.hssssh.','..sese..','.tttttt.','sttttttS','..pppp..','..p..p..','..b..b..'],{h:'#7a4a21',s:'#f1c27d',S:'#f1c27d',e:'#222',t:'#e96bb0',p:'#3b3f52',b:'#222'});
 const PLAYMAPS=['city','desert','snow','harbor','carnival'];
+// =====================================================================
+//  INFECTION MODE (3.01): endless. Roots spread across the city and
+//  grow zombies; shoot the roots, cut their tendrils, save citizens.
+// =====================================================================
+const ROOTIMG=sprite(['....pppp....','..ppmmmmpp..','.pmmyymmmmp.','pmmmmmmyymmp','pmyymmmmmmmp','pmmmmmyymmmp','.pmmmmmmmmp.','..rrpppprr..','.rr..rr..rr.','r....r.....r'],
+  {p:'#3a0f3a',m:'#7a2a7a',y:'#c6f03a',r:'#4a1a4a'});
+const SPROUTIMG=sprite(['.pp.','pmyp','pmmp','.rr.'],{p:'#3a0f3a',m:'#7a2a7a',y:'#c6f03a',r:'#4a1a4a'});
+Object.assign(ZT,{
+  root:{hp:8,sp:0,r:7,pts:100,k:1.7,beh:'root',imgs:[ROOTIMG]},
+  sprout:{hp:2,sp:0,r:4,pts:25,k:1.7,beh:'root',imgs:[SPROUTIMG]}
+});
+const INF_MAX=25,INF_EVAC=[[340,262],[90,262],[600,262],[340,60],[340,470]];
+let INF=null;
+const infLvl=()=>1+Math.floor(runT/45);
+const infPct=()=>INF?Math.min(100,Math.round(INF.roots().length*100/INF_MAX+INF.lost*2)):0;
+function startInfection(){
+  INF={cit:[],lost:0,rescued:0,killed:0,spreadT:8,citT:2,evacT:75,bossT:150,upAt:4,evac:INF_EVAC[0],
+    roots(){return Z.filter(z=>!z.dead&&z.t===ZT.root)}};
+  wave=1;toSpawn=0;msgT=2.2;state='play';stateT=0;
+  for(let i=0;i<3;i++)growRoot(...infSpot(160));
+  for(let i=0;i<2;i++)newCitizen();
+  beep(110,.6,'sawtooth',.1);
+}
+function infSpot(minP){
+  for(let i=0;i<300;i++){const x=rnd(30,AW-30),y=rnd(30,AH-30);
+    if(Math.hypot(x-P.x,y-P.y)>minP&&openSpot(x,y)&&!Z.some(z=>z.t.beh==='root'&&!z.dead&&Math.hypot(z.x-x,z.y-y)<40))return[x,y]}
+  return[rnd(40,AW-40),rnd(40,AH-40)];
+}
+function growRoot(x,y){
+  const z=spawn('root',x,y);z.ax=x;z.ay=y;z.spT=rnd(1,3);z.hp=z.max=8+Math.floor(runT/120);z.creep=0;
+  burst(x,y,'#7a2a7a',14);noise(.3,.2,300);return z;
+}
+function newCitizen(){
+  for(let i=0;i<200;i++){const x=rnd(30,AW-30),y=rnd(30,AH-30);
+    if(Math.hypot(x-P.x,y-P.y)>90&&openSpot(x,y)&&!Z.some(z=>!z.dead&&Math.hypot(z.x-x,z.y-y)<70)){
+      INF.cit.push({x,y,img:pickOne([NPCIMG.civ,NPCIMG.old,NPCIMG.kid,NPCIMG.sci]),follow:false,wa:rnd(0,7),wt:0,face:1,moving:false,scared:0});return}}
+}
+function infectionTick(dt){
+  if(!INF||state!=='play')return;
+  const lvl=infLvl(),roots=INF.roots(),cap=Math.min(40,10+lvl*3),walkers=Z.filter(z=>!z.dead&&z.t.beh!=='root');
+  wave=lvl;
+  // roots stay planted and grow zombies
+  for(const r of roots){r.x=r.ax;r.y=r.ay;r.creep=Math.min(26,(r.creep||0)+dt*1.5);r.spT-=dt;
+    if(r.spT<=0){r.spT=Math.max(3,8-lvl*.4)*rnd(.8,1.2);if(walkers.length<cap){const a=rnd(0,7),x=r.x+Math.cos(a)*14,y=r.y+Math.sin(a)*14;if(openSpot(x,y)){spawn(rollType(lvl+1),x,y);burst(x,y,'#7a2a7a',6)}}}}
+  // tendrils creep out from a root; shoot the tip to cut them off
+  for(const s of Z)if(s.t===ZT.sprout&&!s.dead){
+    if(!s.from||s.from.dead){s.dead=true;burst(s.x,s.y,'#7a2a7a',6);continue}
+    s.prog=Math.min(1,s.prog+dt/s.dur);s.x=s.from.ax+(s.tx-s.from.ax)*s.prog;s.y=s.from.ay+(s.ty-s.from.ay)*s.prog;
+    if(s.prog>=1){s.dead=true;growRoot(s.tx,s.ty);pop('NEW ROOT!','#c6f03a',s.tx,s.ty-12)}
+  }
+  INF.spreadT-=dt;
+  if(INF.spreadT<=0){INF.spreadT=Math.max(3.5,10-lvl*.6)*rnd(.8,1.2);
+    if(!roots.length){const[x,y]=infSpot(150);growRoot(x,y);msgT=1.6;pop('A NEW OUTBREAK!','#c6f03a',x,y-14)}
+    else{const r=pickOne(roots);for(let i=0;i<30;i++){const a=rnd(0,7),d=rnd(55,90),x=r.ax+Math.cos(a)*d,y=r.ay+Math.sin(a)*d;
+      if(openSpot(x,y)&&!Z.some(z=>z.t.beh==='root'&&!z.dead&&Math.hypot(z.x-x,z.y-y)<40)&&los(r.ax,r.ay,x,y)){
+        const s=spawn('sprout',r.ax,r.ay);Object.assign(s,{from:r,tx:x,ty:y,prog:0,dur:Math.max(3,5-lvl*.15)});s.hp=s.max=2;break}}}}
+  // mutants every couple of minutes
+  INF.bossT-=dt;if(INF.bossT<=0&&roots.length){INF.bossT=150;const r=pickOne(roots);spawnBoss(pickOne(WAVE_BOSSES),r.ax,r.ay+16);pop('A MUTANT HAS EMERGED!','#ff3df0',P.x,P.y-20)}
+  // evac point moves now and then
+  INF.evacT-=dt;if(INF.evacT<=0){INF.evacT=75;const opts=INF_EVAC.filter(e=>e!==INF.evac&&openSpot(e[0],e[1]));if(opts.length){INF.evac=pickOne(opts);pop('EVAC POINT MOVED','#6fe36f')}}
+  // citizens
+  INF.citT-=dt;if(INF.citT<=0){INF.citT=10;if(INF.cit.length<4)newCitizen()}
+  for(const c of INF.cit){
+    let near=null,nd=70;for(const z of walkers){if(z.dead)continue;const d=Math.hypot(z.x-c.x,z.y-c.y);if(d<nd){nd=d;near=z}}
+    if(near&&nd<7){c.dead=true;const z=spawn('walker',c.x,c.y);burst(c.x,c.y,opt.blood?'#b3263a':'#bbb',12);INF.lost++;pop('CITIZEN INFECTED!','#f55',c.x,c.y-10);beep(140,.4,'sawtooth',.08);continue}
+    const dP=Math.hypot(P.x-c.x,P.y-c.y);c.scared=Math.max(0,c.scared-dt);
+    if(!c.follow&&dP<16){c.follow=true;pop('FOLLOW ME!','#6fe36f',c.x,c.y-10);tune([523,659],'triangle')}
+    let hx=0,hy=0,sp=0;
+    if(near&&nd<35&&(!c.follow||dP>30)){hx=c.x-near.x;hy=c.y-near.y;sp=P.sp*.4;c.scared=.6}
+    else if(c.follow){if(dP>18){[hx,hy]=los(c.x,c.y,P.x,P.y)?[P.x-c.x,P.y-c.y]:headingFrom(c.x,c.y);sp=P.sp*.9}}
+    else{c.wt-=dt;if(c.wt<=0){c.wt=rnd(1.5,3.5);c.wa=rnd(0,7)}hx=Math.cos(c.wa);hy=Math.sin(c.wa);sp=10}
+    const l=Math.hypot(hx,hy);if(sp&&l>0){moveBody(c,hx/l*sp*dt,hy/l*sp*dt,3,3);c.face=hx<0?-1:1;c.moving=true}else c.moving=false;
+    if(Math.hypot(c.x-INF.evac[0],c.y-INF.evac[1])<20){c.dead=true;INF.rescued++;const pts=250*comboMul();score+=pts;pop('CITIZEN RESCUED +'+pts,'#6fe36f',c.x,c.y-10);tune([523,659,784,1046],'triangle')}
+  }
+  INF.cit=INF.cit.filter(c=>!c.dead);
+  // zombies go after citizens that are closer than you
+  for(const z of walkers){if(z.boss||z.dead)continue;let best=null,bd=85;for(const c of INF.cit){const d=Math.hypot(c.x-z.x,c.y-z.y);if(d<bd){bd=d;best=c}}
+    if(best&&bd<Math.hypot(P.x-z.x,P.y-z.y)){const a=Math.atan2(best.y-z.y,best.x-z.x);moveBody(z,Math.cos(a)*z.sp*.8*dt,Math.sin(a)*z.sp*.8*dt,Math.min(z.t.r,5),2,z)}}
+  // standing on the creep slows you down
+  if(roots.some(r=>Math.hypot(r.x-P.x,r.y-P.y)<r.creep+4)&&P.dash<=0){P.x-=(P.x-(P.px??P.x))*.35;P.y-=(P.y-(P.py??P.y))*.35}
+  P.px=P.x;P.py=P.y;
+  if(infPct()>=100&&P.hp>0){overMsg='THE CITY WAS OVERRUN';P.hp=0}
+}
+const _killInf=kill;
+kill=function(z){
+  const was=z.dead;_killInf(z);if(was||!z.dead||!INF)return;
+  if(z.t===ZT.root){INF.killed++;pop('ROOT DESTROYED','#c6f03a',z.x,z.y-14);tune([330,440,660],'triangle');shake=Math.max(shake,6);
+    if(INF.killed>=25)medal('inf');
+    if(INF.killed>=INF.upAt&&state==='play'){INF.upAt+=4;B=[];E=[];moveT=aimT=null;mouse.down=false;openScreen('upgrade');tune([440,523,659,880]);choices=[...UPS].filter(u=>!u[3]||u[3]()).sort(()=>Math.random()-.5).slice(0,3)}}
+};
+const _dropsInf=drops;
+drops=function(z){
+  if(run.mode!=='infection')return _dropsInf(z);
+  const at=(type,o={})=>D.push({x:z.x+rnd(-5,5),y:z.y+rnd(-5,5),type,life:12,...o}),q=Math.random();
+  if(z.t===ZT.root){at(q<.5?'hp':'gun',{gun:pickOne(DROPGUNS),life:15});return}
+  if(z.t===ZT.sprout)return;
+  if(z.boss){at('gun',{gun:BOSSES[z.boss].drop||'rpg',life:40});return}
+  if(q<.05)at('gun',{gun:pickOne(DROPGUNS),life:10});else if(q<.08)at('hp',{life:10});if(q>.99)at('gold');
+};
+const _addCorpseInf=addCorpse;addCorpse=function(z){if(z.t.beh!=='root')_addCorpseInf(z)};
+const _startRunInf=startRun;startRun=function(mode,o){INF=null;_startRunInf(mode,o)};
+const _startStoryInf=startStory;startStory=function(ch,k){INF=null;_startStoryInf(ch,k)};
+MEDALS.push(['inf','EXTERMINATOR','DESTROY 25 ROOTS IN A RUN'],['hero','CITY HERO','RESCUE 10 CITIZENS IN A RUN']);
+const _medalTickInf=medalTick;medalTick=function(){_medalTickInf();if(INF&&INF.rescued>=10)medal('hero')};
+
+// ---------- drawing ----------
+function drawInfectionGround(){
+  if(!INF)return;const t=performance.now()/1000;
+  const rs=Z.filter(z=>!z.dead&&z.t.beh==='root');
+  for(const r of rs)if(r.t===ZT.root&&r.creep>0){g.fillStyle='rgba(60,10,60,.45)';g.beginPath();g.ellipse(r.x,r.y+3,r.creep*1.15,r.creep*.8,0,0,7);g.fill();g.fillStyle='rgba(122,42,122,.3)';g.beginPath();g.ellipse(r.x,r.y+3,r.creep*.7,r.creep*.5,0,0,7);g.fill()}
+  for(const s of rs)if(s.t===ZT.sprout&&s.from){g.strokeStyle='#3a0f3a';g.lineWidth=4;g.beginPath();g.moveTo(s.from.ax,s.from.ay+2);g.lineTo(s.x,s.y);g.stroke();g.strokeStyle='#7a2a7a';g.lineWidth=2;g.stroke();
+    g.strokeStyle='rgba(198,240,58,.35)';g.lineWidth=1;g.setLineDash([2,4]);g.beginPath();g.moveTo(s.x,s.y);g.lineTo(s.tx,s.ty);g.stroke();g.setLineDash([])}
+  const[ex,ey]=INF.evac,p=(Math.sin(t*4)+1)/2;
+  g.fillStyle=`rgba(80,220,100,${.15+.1*p})`;g.beginPath();g.arc(ex,ey,20,0,7);g.fill();g.strokeStyle='#6fe36f';g.lineWidth=1;g.beginPath();g.arc(ex,ey,20,0,7);g.stroke();
+  g.fillStyle='#6fe36f';g.fillRect(ex-5,ey-6,2,12);g.fillRect(ex+3,ey-6,2,12);g.fillRect(ex-3,ey-1,6,2);text('EVAC',ex,ey-23,6,'#6fe36f');
+}
+function drawCitizen(c){
+  actor(c.img,c.x,c.y,1,c.face,false,c.moving);
+  if(c.follow){g.fillStyle='#6fe36f';g.fillRect(Math.round(c.x)-1,Math.round(c.y)-11,3,3)}
+  else{const b=Math.sin(performance.now()/200)*1.5;text(c.scared>0?'!!':'HELP',c.x,c.y-9+b,c.scared>0?7:5,c.scared>0?'#f55':'#6fe36f')}
+}
+function edgeArrow(wx,wy,col,label){
+  const c=cam(),sx=wx-c.x,sy=wy-c.y,m=14;if(sx>m&&sx<W-m&&sy>m&&sy<H-m)return;
+  const a=Math.atan2(sy-H/2,sx-W/2),x=clamp(sx,m,W-m),y=clamp(sy,m+30,H-m-20);
+  g.save();g.translate(x,y);g.rotate(a);g.fillStyle=col;g.beginPath();g.moveTo(6,0);g.lineTo(-3,-4);g.lineTo(-3,4);g.closePath();g.fill();g.restore();
+  if(label)text(label,x,y+10,5,col);
+}
+function drawInfectionHud(){
+  if(!INF||!inRun())return;
+  const pct=infPct(),bw=Math.min(W-40,200),boss=Z.some(z=>!z.dead&&z.boss),by=H-(touch?60:14)-(boss?20:0),bx=(W-bw)/2;
+  g.fillStyle='#000';g.fillRect(bx-1,by-1,bw+2,6);g.fillStyle=pct>75?'#ff3b30':pct>50?'#c64aff':'#9a3a9a';g.fillRect(bx,by,bw*pct/100,4);
+  text('CITY INFECTION '+pct+'%',bx+bw/2,by-3,7,pct>75&&(performance.now()/250|0)%2?'#f55':'#e0a0ff');
+  fitText('ROOTS '+INF.roots().length+' · RESCUED '+INF.rescued+' · LOST '+INF.lost,W/2,by+11,5.5,'#cfd3dc',bw);
+  const rs=INF.roots().sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y)).slice(0,3);
+  for(const r of rs)edgeArrow(r.x,r.y,'#c64aff');
+  if(INF.cit.some(c=>c.follow))edgeArrow(INF.evac[0],INF.evac[1],'#6fe36f','EVAC');
+  for(const c of INF.cit)if(!c.follow)edgeArrow(c.x,c.y,'#9be35c');
+}
+const _drawHudInf=drawHud;drawHud=function(){_drawHudInf();drawInfectionHud()};
+const _updateInf=update;update=function(dt){_updateInf(dt);if(run.mode==='infection')infectionTick(dt)};
 </script>
 </body>
 </html>

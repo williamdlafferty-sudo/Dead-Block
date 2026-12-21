@@ -13,7 +13,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 <canvas id="c"></canvas>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
-const VERSION='3.01.1'; // bump with every update: middle number for new features, last number for fixes
+const VERSION='3.01.2'; // bump with every update: middle number for new features, last number for fixes
 let W,H,S;
 function resize(){S=Math.max(1,Math.min(innerWidth,innerHeight)/180);W=Math.round(innerWidth/S);H=Math.round(innerHeight/S);const d=Math.min(devicePixelRatio||1,3);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d)}
 addEventListener('resize',resize);resize();
@@ -650,7 +650,7 @@ function refillAll(){
   const c=curGun();fill(c);setGun(c);P.stash.forEach(fill);
 }
 function shoot(){
-  if(P.fists)return;
+  if(P.fists){punch();return}
   const w=GUNS[P.gun];
   if(P.reload>0)return;
   if(P.mag<=0){if(P.ammo>0)startReload();else emptyGun();return}
@@ -676,14 +676,17 @@ function steer(b,dt){
 }
 function punch(){
   if(state!=='play'||P.punchCd>0)return;
-  P.punchCd=.35;P.punchT=.16;noise(.05,.1,900);
+  // Gun Game's fists level gets a much stronger punch: longer reach, wider swing, 3 damage and a short lunge
+  const F=P.fists,reach=F?26:12,arc=F?1.5:1.1,dmg=F?3:1,kb=F?16:9;
+  P.punchCd=F?.24:.35;P.punchT=.16;noise(.05,.1,900);
+  if(F)moveBody(P,Math.cos(P.aim)*6,Math.sin(P.aim)*6,3.5,3);
   let hit=0;
   for(const z of Z){
-    if(z.dead||z.down>0)continue;const d=Math.hypot(z.x-P.x,z.y-P.y);if(d>z.t.r+12)continue;
-    if(d>z.t.r+3&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.aim))>1.1)continue;
-    hitSrc='PUNCH';damage(z,1,Math.cos(P.aim)*9,Math.sin(P.aim)*9,true);hitSrc=null;hit++;
+    if(z.dead||z.down>0||z.inv)continue;const d=Math.hypot(z.x-P.x,z.y-P.y);if(d>z.t.r+reach)continue;
+    if(d>z.t.r+3&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.aim))>arc)continue;
+    hitSrc='PUNCH';damage(z,dmg,Math.cos(P.aim)*kb,Math.sin(P.aim)*kb,true);hitSrc=null;hit++;
   }
-  if(hit){beep(120,.1,'square',.08);shake=Math.max(shake,3)}
+  if(hit){beep(120,.1,'square',.08);shake=Math.max(shake,F?5:3)}
 }
 function dash(){if(state==='play'&&P.dashCd<=0){P.dash=P.dashLen;P.dashCd=P.dashMax;P.inv=Math.max(P.inv,.3);beep(500,.15,'triangle',.08)}}
 function activateTPD(){shade=null;tpd=15;flashT=1.6;flashK=1;P.reload=0;if(P.gun==='pistol')P.mag=magSize('pistol');burst(P.x,P.y,'#000',30);tune([988,740,988,1319])}
@@ -1939,7 +1942,7 @@ function drawWorld(){
       if(!P.fists)drawGun(P.x,P.y+1,P.gunAim,GUNS[P.gun].img);
       if(P.flashT>0&&!P.fists){const L0=GUNS[P.gun].img.width+3,fx=P.x+Math.cos(P.gunAim)*L0,fy=P.y+1+Math.sin(P.gunAim)*L0;g.fillStyle='rgba(255,220,120,.5)';g.beginPath();g.arc(fx,fy,4,0,7);g.fill();g.fillStyle='#fff6c0';g.fillRect(Math.round(fx)-1,Math.round(fy)-1,3,3)}
       if(run.mode==='military')nameTag(playerName,P.x,P.y-10,'#ffe08a');
-      if(P.punchT>0){const r=4+(1-P.punchT/.16)*6;g.fillStyle=LOOKS.skin[look.skin][1];g.fillRect(Math.round(P.x+Math.cos(P.aim)*r)-1,Math.round(P.y+Math.sin(P.aim)*r),3,3)}
+      if(P.punchT>0){const r=4+(1-P.punchT/.16)*(P.fists?14:6);if(P.fists){g.strokeStyle='rgba(255,216,74,.5)';g.lineWidth=2;g.beginPath();g.arc(P.x,P.y,18,P.aim-1.2,P.aim+1.2);g.stroke()}g.fillStyle=LOOKS.skin[look.skin][1];g.fillRect(Math.round(P.x+Math.cos(P.aim)*r)-1,Math.round(P.y+Math.sin(P.aim)*r),3,3)}
     }
   }});
   actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
@@ -2026,7 +2029,7 @@ function drawHud(){
   panel(2,2,Math.max(slots*9+6,textW(am,8)+g0.img.width+16,textW(wl,8)+10,62),res?(saber||sabT>0?60:50):(saber||sabT>0?49:39),'#3a3f4a');
   for(let i=0;i<slots;i++){const img=i>=maxHp()?HEARTS.gold:i<P.hp?(saber?HEARTS.orange:HEARTS.red):HEARTS.empty;const pulse=i===P.hp-1&&P.hp===1&&(performance.now()/300|0)%2;g.drawImage(img,6+i*9,6-(pulse?1:0))}
   if(run.mode==='story')text(CH[story.ch].sub,6,23,7,'#e3b22b','left');else text(wl,6,23,8,run.hard?'#f88':'#fff','left');
-  if(P.fists)text('FISTS · PUNCH!',6,34,7,'#ffd84a','left');else{g.drawImage(g0.img,6,28);text(run.mode==='gungame'?'∞':am,8+g0.img.width+3,34,8,P.mag===0||P.reload>0?'#f66':'#cfd3dc','left')}
+  if(P.fists)text(touch?'FISTS · PUNCH!':'FISTS · CLICK OR E TO PUNCH',6,34,7,'#ffd84a','left');else{g.drawImage(g0.img,6,28);text(run.mode==='gungame'?'∞':am,8+g0.img.width+3,34,8,P.mag===0||P.reload>0?'#f66':'#cfd3dc','left')}
   if(res)text('$'+res.money+' W'+res.wood+' S'+res.stone+' M'+res.metal,6,45,6.5,'#ffd84a','left');
   panel(W-50,2,48,28,'#3a3f4a');
   const arcade=run.mode==='bossrush'||run.mode==='gungame';
